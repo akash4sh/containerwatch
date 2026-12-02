@@ -1,8 +1,8 @@
 # ContainerWatch Agent
 
 The Linux agent enrolls outbound over HTTPS and sends host identity,
-platform metadata, version, and a heartbeat. It exposes no listener.
-This milestone requires no Docker permissions.
+platform metadata, version, and a heartbeat. It also samples Linux host
+resources and the local Docker Engine. It exposes no listener.
 
 ## Install and enroll
 
@@ -45,6 +45,8 @@ recorded locally. Restart the process to pick up environment changes.
 ## Serve the central API over HTTPS
 
 The root Compose example serves loopback HTTP for dashboard development.
+For a containerized agent on the same Linux machine, use the
+[local HTTPS Compose override](../deployments/README.md#local-https-and-a-dockerized-agent).
 For an agent-reachable installation, build the frontend and serve its
 `dist/` directory behind an HTTPS reverse proxy. On the same host, run the
 Go API with `APP_ENV=production`, `APP_BASE_URL=https://watch.example.com`
@@ -81,6 +83,8 @@ header only from its direct loopback peer in production mode. See the
 | `CW_AGENT_ENROLLMENT_TOKEN` | Required by `enroll` only. |
 | `CW_AGENT_CA_FILE` | Optional PEM certificate authority for private TLS deployments. Adds to system roots. |
 | `CW_AGENT_HEARTBEAT_INTERVAL` | Duration from 5s to 15m. Default 30s. Use a value below the backend timeout. |
+| `CW_AGENT_DOCKER_SOCKET` | Absolute path to the local Docker Unix socket. Default `/var/run/docker.sock`. |
+| `CW_AGENT_TELEMETRY_INTERVAL` | Resource and inventory sample interval from 5s to 10m. Default 15s. |
 
 Use the [environment example](.env.example) as a reference. Keep the
 enrollment token out of service environment files, shell history, and logs.
@@ -103,8 +107,9 @@ enrollment token out of service environment files, shell history, and logs.
 
 For a containerized agent, run the Linux binary as a non-root user and
 mount a private persistent state directory writable by that user.
-Enrollment and the long-running process must use the same volume. The
-agent requires outbound HTTPS only.
+Enrollment and the long-running process must use the same volume. The agent requires outbound HTTPS. Native Linux installation reports the host
+mount namespace. An agent container may see its own filesystem and namespace
+view.
 
 ## Heartbeats and recovery
 
@@ -130,3 +135,38 @@ rotation and a new token.
   for the existing host if the token expired, was revoked, or was already used.
 - **Host stays offline:** check the agent service, outbound HTTPS access,
   and that its interval is comfortably shorter than the backend timeout.
+
+
+## Docker access and resource semantics
+
+Grant the service user access to the local Docker Unix socket only on hosts
+where you trust the agent with that privilege. For a systemd service, use a
+drop-in with `SupplementaryGroups=docker` when the socket belongs to that
+group. Restart the service after changing permissions. Access to a rootful
+Docker socket is root-equivalent, even when the socket is mounted read-only.
+The collector uses inventory, inspect, version, and stats requests. Keep the
+Docker daemon on its local Unix socket.
+
+Host CPU is the busy share of Linux CPU tick deltas, excluding idle and
+I/O wait. Memory available uses Linux `MemAvailable`. Filesystems show the
+root and visible block-backed mounts with space available to unprivileged
+users. Container CPU reports percentage of one core, so a multicore
+container can exceed 100%. Container memory subtracts eligible inactive file
+cache. Network and block I/O rates use differences between consecutive
+successful samples. Initial baselines, counter resets, stopped containers,
+and unsupported counters display as unavailable.
+
+An agent reports at most 256 containers and 64 filesystems per sample.
+Container inventory above that limit is marked partial. A Docker connection
+failure preserves the previous inventory and marks it stale. The agent sends
+only allowlisted Compose project and service labels, mount destinations,
+ports, lifecycle metadata, and resource data. Environment variables, log
+output, health-check output, command arguments, and mount source paths are
+excluded. Snapshots are transient and never queued on disk.
+
+To smoke-test collection, enroll a Linux host with local Docker access
+and start a disposable container on it. Open the host details and check
+that CPU, memory, and filesystem data appear. Find the test container in
+**Containers**, then inspect its resource figures after two samples. Stop
+the disposable container and confirm that the same entry changes to
+Exited and its current usage becomes unavailable.

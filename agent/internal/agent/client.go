@@ -14,6 +14,8 @@ import (
 	"os"
 	"runtime"
 	"time"
+
+	"github.com/akash4sh/containerwatch/agent/internal/collect"
 )
 
 type Client struct {
@@ -72,12 +74,16 @@ type metadata struct {
 	Version       string `json:"agent_version"`
 }
 
-func (c *Client) send(ctx context.Context, path, secret, version string, status int, result any) error {
+func heartbeatMetadata(version string) (metadata, error) {
 	hostname, err := os.Hostname()
 	if err != nil {
-		return errors.New("cannot read the local hostname")
+		return metadata{}, errors.New("cannot read the local hostname")
 	}
-	body, err := json.Marshal(metadata{1, "ok", hostname, runtime.GOOS, runtime.GOARCH, version})
+	return metadata{1, "ok", hostname, runtime.GOOS, runtime.GOARCH, version}, nil
+}
+
+func (c *Client) send(ctx context.Context, path, secret string, payload any, status int, result any) error {
+	body, err := json.Marshal(payload)
 	if err != nil {
 		return err
 	}
@@ -106,7 +112,11 @@ func (c *Client) send(ctx context.Context, path, secret, version string, status 
 
 func (c *Client) Enroll(ctx context.Context, token, version string) (Identity, error) {
 	var response struct{ Data Identity }
-	if err := c.send(ctx, "enroll", token, version, 201, &response); err != nil {
+	payload, err := heartbeatMetadata(version)
+	if err != nil {
+		return Identity{}, err
+	}
+	if err := c.send(ctx, "enroll", token, payload, 201, &response); err != nil {
 		return Identity{}, err
 	}
 	if !response.Data.valid() {
@@ -116,7 +126,15 @@ func (c *Client) Enroll(ctx context.Context, token, version string) (Identity, e
 }
 
 func (c *Client) Heartbeat(ctx context.Context, identity Identity, version string) error {
-	return c.send(ctx, "heartbeat", identity.Credential, version, 204, nil)
+	payload, err := heartbeatMetadata(version)
+	if err != nil {
+		return err
+	}
+	return c.send(ctx, "heartbeat", identity.Credential, payload, 204, nil)
+}
+
+func (c *Client) Telemetry(ctx context.Context, identity Identity, snapshot collect.Snapshot) error {
+	return c.send(ctx, "telemetry", identity.Credential, snapshot, 204, nil)
 }
 
 func (i Identity) valid() bool {

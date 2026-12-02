@@ -7,8 +7,8 @@ for storage. The central deployment will use Docker Compose.
 
 **Current status:** Administrators can enroll a Linux agent over HTTPS, manage
 host access, and review enrollment audit events. The dashboard displays host
-metadata and heartbeat status. Docker inventory and resource metrics are
-upcoming.
+metadata, heartbeat status, Docker inventory, and current host and container
+resources. Historical charts are upcoming.
 
 ## Repository layout
 
@@ -24,7 +24,8 @@ upcoming.
 ## Run locally with Docker Compose
 
 The [Compose setup guide](deployments/README.md) covers starting the dashboard,
-API, and PostgreSQL, then creating the first administrator.
+API, and PostgreSQL, then creating the first administrator. It also documents
+the opt-in local HTTPS setup with a containerized agent.
 
 For agent installation, HTTPS ingress requirements, and enrollment, see the
 [agent guide](agent/README.md) and [security notes](docs/SECURITY.md).

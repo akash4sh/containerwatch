@@ -107,15 +107,30 @@ to be exercised.
 
 ## Milestone 4 — Docker and host collectors
 
-- [ ] Docker inventory collector.
-- [ ] Host metrics collector.
-- [ ] Container stats collector.
-- [ ] Telemetry ingestion and validation.
-- [ ] Container list/detail pages.
-- [ ] Host and container live status updates.
+- [x] Docker inventory collector.
+- [x] Host metrics collector.
+- [x] Container stats collector.
+- [x] Telemetry ingestion and validation.
+- [x] Container list/detail pages.
+- [x] Host and container live status updates.
 
 **Acceptance:** A real Docker host displays its containers and real
 resource metrics. Unsupported metrics are shown as unavailable.
+
+**Verification.** Repository, agent, backend, and frontend checks passed,
+including Go formatting and vet, agent race tests, 11 frontend tests, and
+production builds. Clean PostgreSQL 17.12 migrations and race-enabled
+integration tests verified credential scoping, validation, duplicate
+handling, and stale inventory retention. A compiled Linux agent collected
+real Docker and host metrics over HTTPS. Chrome verified live SSE
+notifications, inventory filtering, and host and container rendering.
+Stopping the disposable workload preserved its ID and cleared its
+current resource usage.
+
+**Scope.** PostgreSQL retains the latest snapshot. Hosts and Containers
+show current data. Overview totals and historical monitoring remain
+pending. Collection is capped at 256 containers per host and reports
+partial inventory beyond that limit.
 
 ## Milestone 5 — Historical monitoring
 

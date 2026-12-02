@@ -4,6 +4,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { EmptyState, Notice } from '../../components/ui';
 import { describeError, isUnauthorized } from '../../lib/api';
+import { HostTelemetry } from '../telemetry/Telemetry';
 import { useAuth } from '../auth/useAuth';
 import { hostsApi } from './api';
 import type { Enrollment, Host, HostStatus } from './api';
@@ -402,6 +403,7 @@ export function HostDetail({ admin }: { admin: boolean }) {
       </header>
       <Result error={error} loading={!host} retry={reload}>
         {host && <HostMetadata host={host} />}
+        {host && <HostTelemetry hostID={hostID} />}
         {admin && host && !action && !rename && !enrollment && (
           <div className="host-actions">
             <button className="button" onClick={() => setRename(true)}>

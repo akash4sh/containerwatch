@@ -447,6 +447,121 @@ paths:
           $ref: '#/components/responses/Error'
         '500':
           $ref: '#/components/responses/Error'
+  /api/v1/agent/telemetry:
+    post:
+      operationId: ingestTelemetry
+      summary: Replace latest telemetry for the authenticated agent's host
+      description: HTTPS only. Payload limit 8 MiB. Equal or older samples are ignored.
+      security:
+        - agentCredential: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TelemetrySnapshot'
+      responses:
+        '204': {description: Sample accepted or already superseded.}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '413': {$ref: '#/components/responses/Error'}
+        '415': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/Error'}
+  /api/v1/hosts/{hostID}/telemetry:
+    get:
+      operationId: getCurrentHostTelemetry
+      parameters:
+        - $ref: '#/components/parameters/HostID'
+      security:
+        - session: []
+        - developmentSession: []
+      responses:
+        '200':
+          description: Latest host sample, or null before the first collection.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request_id: {type: string}
+                  data:
+                    type: object
+                    properties:
+                      sample:
+                        anyOf:
+                          - $ref: '#/components/schemas/HostTelemetry'
+                          - {type: 'null'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /api/v1/containers:
+    get:
+      operationId: listContainers
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+        - {name: host_id, in: query, schema: {type: string, format: uuid}}
+        - {name: state, in: query, schema: {type: string}}
+        - {name: health, in: query, schema: {type: string}}
+        - {name: project, in: query, schema: {type: string, maxLength: 128}}
+        - {name: search, in: query, schema: {type: string, maxLength: 256}}
+        - {name: sort, in: query, schema: {enum: [name, state, cpu, memory, restarts]}}
+      security:
+        - session: []
+        - developmentSession: []
+      responses:
+        '200':
+          description: Paginated latest inventory and metrics.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request_id: {type: string}
+                  data:
+                    type: object
+                    properties:
+                      next_offset: {type: [integer, 'null']}
+                      items:
+                        type: array
+                        items: {$ref: '#/components/schemas/ContainerView'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+  /api/v1/containers/{containerID}:
+    get:
+      operationId: getContainer
+      parameters:
+        - {name: containerID, in: path, required: true, schema: {type: string, format: uuid}}
+      security:
+        - session: []
+        - developmentSession: []
+      responses:
+        '200':
+          description: Latest container details.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request_id: {type: string}
+                  data: {$ref: '#/components/schemas/ContainerView'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /api/v1/events/stream:
+    get:
+      operationId: streamInfrastructureEvents
+      security:
+        - session: []
+        - developmentSession: []
+      responses:
+        '200':
+          description: SSE infrastructure invalidations with empty JSON event data. Reconnect on closure.
+          content:
+            text/event-stream:
+              schema: {type: string}
+        '401': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
 components:
   securitySchemes:
     enrollmentToken:
@@ -646,3 +761,118 @@ components:
               outcome: {type: string}
               created_at: {type: string, format: date-time}
         next_offset: {type: [integer, 'null']}
+    TelemetrySnapshot:
+      type: object
+      additionalProperties: false
+      required: [schema_version, collected_at, interval_seconds, agent_version, host, docker, complete]
+      properties:
+        schema_version: {const: 1}
+        collected_at: {type: string, format: date-time}
+        interval_seconds: {type: integer, minimum: 5, maximum: 600}
+        agent_version: {type: string, maxLength: 100}
+        host: {$ref: '#/components/schemas/HostMetrics'}
+        docker: {enum: [available, unavailable]}
+        docker_version: {type: string, maxLength: 80}
+        complete: {type: boolean}
+        containers:
+          type: [array, 'null']
+          maxItems: 256
+          items: {$ref: '#/components/schemas/ContainerSnapshot'}
+    HostMetrics:
+      type: object
+      properties:
+        cpu_percent: {type: [number, 'null'], minimum: 0, maximum: 100}
+        cpu_cores: {type: integer, minimum: 1}
+        memory_total_bytes: {type: [integer, 'null'], minimum: 0}
+        memory_available_bytes: {type: [integer, 'null'], minimum: 0}
+        uptime_seconds: {type: [number, 'null'], minimum: 0}
+        load:
+          type: [array, 'null']
+          items: {type: number, minimum: 0}
+        kernel: {type: string}
+        filesystems:
+          type: [array, 'null']
+          maxItems: 64
+          items:
+            type: object
+            properties:
+              mount: {type: string}
+              total_bytes: {type: integer, minimum: 0}
+              used_bytes: {type: integer, minimum: 0}
+              available_bytes: {type: integer, minimum: 0}
+    HostTelemetry:
+      type: object
+      properties:
+        metrics: {$ref: '#/components/schemas/HostMetrics'}
+        collected_at: {type: string, format: date-time}
+        inventory_at: {type: [string, 'null'], format: date-time}
+        docker: {enum: [available, unavailable]}
+        docker_version: {type: string}
+        complete: {type: boolean}
+        stale: {type: boolean}
+    ContainerSnapshot:
+      type: object
+      required: [docker_id, name, image, state, health, created_at]
+      properties:
+        docker_id: {type: string, pattern: '^[a-f0-9]{64}$'}
+        name: {type: string}
+        image: {type: string}
+        image_id: {type: string}
+        image_digest: {type: string}
+        state: {enum: [created, running, paused, restarting, exited, dead, unknown]}
+        health: {enum: [none, starting, healthy, unhealthy, unknown]}
+        created_at: {type: string, format: date-time}
+        started_at: {type: [string, 'null'], format: date-time}
+        finished_at: {type: [string, 'null'], format: date-time}
+        exit_code: {type: [integer, 'null']}
+        restart_count: {type: [integer, 'null'], minimum: 0}
+        configured_memory_bytes: {type: [integer, 'null'], minimum: 0}
+        configured_cpu_cores: {type: [number, 'null'], minimum: 0}
+        ports:
+          type: [array, 'null']
+          items:
+            type: object
+            properties:
+              private: {type: integer}
+              public: {type: integer}
+              protocol: {enum: [tcp, udp, sctp]}
+              ip: {type: string}
+        mounts:
+          type: [array, 'null']
+          items:
+            type: object
+            properties:
+              type: {type: string}
+              destination: {type: string}
+              writable: {type: boolean}
+              volume_name: {type: string}
+        labels:
+          type: [object, 'null']
+          additionalProperties: false
+          properties:
+            com.docker.compose.project: {type: string}
+            com.docker.compose.service: {type: string}
+        stats:
+          type: [object, 'null']
+          properties:
+            cpu_percent: {type: [number, 'null'], minimum: 0}
+            memory_bytes: {type: [integer, 'null'], minimum: 0}
+            memory_limit_bytes: {type: [integer, 'null'], minimum: 0}
+            network_rx_bytes: {type: [integer, 'null'], minimum: 0}
+            network_tx_bytes: {type: [integer, 'null'], minimum: 0}
+            block_read_bytes: {type: [integer, 'null'], minimum: 0}
+            block_write_bytes: {type: [integer, 'null'], minimum: 0}
+            network_rx_bytes_per_second: {type: [number, 'null'], minimum: 0}
+            network_tx_bytes_per_second: {type: [number, 'null'], minimum: 0}
+            block_read_bytes_per_second: {type: [number, 'null'], minimum: 0}
+            block_write_bytes_per_second: {type: [number, 'null'], minimum: 0}
+    ContainerView:
+      allOf:
+        - $ref: '#/components/schemas/ContainerSnapshot'
+        - type: object
+          properties:
+            id: {type: string, format: uuid}
+            host_id: {type: string, format: uuid}
+            host_name: {type: string}
+            collected_at: {type: string, format: date-time}
+            stale: {type: boolean}

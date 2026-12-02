@@ -1,0 +1,58 @@
+# Use with compose.yaml on a Linux Docker host.
+x-agent: &agent
+  image: containerwatch-agent:local
+  build: ./agent
+  hostname: ${CW_AGENT_HOSTNAME:-containerwatch-local}
+  environment: &agent-environment
+    CW_AGENT_BACKEND_URL: https://web:8081
+    CW_AGENT_CA_FILE: /run/containerwatch-ca.crt
+    CW_AGENT_STATE_DIR: /var/lib/containerwatch-agent
+  volumes:
+    - agent-state:/var/lib/containerwatch-agent
+    - ${CW_LOCAL_TLS_DIR:-./.local-tls}/localhost.crt:/run/containerwatch-ca.crt:ro
+  depends_on:
+    web:
+      condition: service_healthy
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+
+services:
+  web:
+    user: "${CW_TLS_UID:?Set CW_TLS_UID to your Linux user ID}:${CW_TLS_GID:?Set CW_TLS_GID to your Linux group ID}"
+    volumes:
+      - ./deployments/nginx-local-tls.conf:/etc/nginx/containerwatch-listen.conf:ro
+      - ${CW_LOCAL_TLS_DIR:-./.local-tls}:/run/containerwatch-tls:ro
+    healthcheck:
+      test: [CMD, wget, --no-check-certificate, -qO, /dev/null, https://127.0.0.1:8081/readyz]
+
+  api:
+    environment:
+      APP_ENV: production
+      APP_BASE_URL: https://localhost:${CONTAINERWATCH_PORT:-5173}
+
+  agent:
+    <<: *agent
+    profiles: [agent]
+    group_add:
+      - "${CW_DOCKER_GID:?Set CW_DOCKER_GID to the Docker socket group ID}"
+    environment:
+      <<: *agent-environment
+      CW_AGENT_HEARTBEAT_INTERVAL: ${CW_AGENT_HEARTBEAT_INTERVAL:-30s}
+      CW_AGENT_TELEMETRY_INTERVAL: ${CW_AGENT_TELEMETRY_INTERVAL:-15s}
+    volumes:
+      - agent-state:/var/lib/containerwatch-agent
+      - ${CW_LOCAL_TLS_DIR:-./.local-tls}/localhost.crt:/run/containerwatch-ca.crt:ro
+      - "${CW_DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock:ro"
+    restart: unless-stopped
+
+  agent-enroll:
+    <<: *agent
+    profiles: [agent-enrollment]
+    command: [enroll]
+    environment:
+      <<: *agent-environment
+      CW_AGENT_ENROLLMENT_TOKEN: ${CW_AGENT_ENROLLMENT_TOKEN:-}
+
+volumes:
+  agent-state:

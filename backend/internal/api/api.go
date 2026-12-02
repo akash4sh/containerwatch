@@ -24,10 +24,11 @@ type API struct {
 	limit           *loginLimiter
 	hosts           *hosts.Store
 	enrollmentLimit *loginLimiter
+	events          *eventFeed
 }
 
 func New(store *auth.Store, hostStore *hosts.Store, cfg config.Config, log *slog.Logger, ready func(context.Context) error) http.Handler {
-	a := &API{auth: store, config: cfg, log: log, ready: ready, limit: newLoginLimiter(), hosts: hostStore, enrollmentLimit: newLoginLimiter()}
+	a := &API{auth: store, config: cfg, log: log, ready: ready, limit: newLoginLimiter(), hosts: hostStore, enrollmentLimit: newLoginLimiter(), events: newEventFeed()}
 	r := chi.NewRouter()
 	r.Use(a.observe)
 	r.NotFound(a.endpoint(func(http.ResponseWriter, *http.Request) error {

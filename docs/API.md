@@ -21,3 +21,20 @@ health, hostname, OS, architecture, and agent version. Status is derived
 from credential or enrollment validity and server-side heartbeat age.
 Browser mutations require the configured origin. The response envelope
 uses `data` or `error` and includes a request ID. HTTP 204 has an empty body.
+
+
+## Current telemetry
+
+| Method and path | Purpose | Access |
+| --- | --- | --- |
+| `POST /api/v1/agent/telemetry` | Replace the latest authenticated host snapshot | Agent bearer credential over HTTPS |
+| `GET /api/v1/hosts/{hostID}/telemetry` | Get the latest resource sample and Docker collection status | Administrator, operator, viewer |
+| `GET /api/v1/containers` | Filter and page through latest Docker inventory and metrics | Administrator, operator, viewer |
+| `GET /api/v1/containers/{containerID}` | Get current container metadata and metrics | Administrator, operator, viewer |
+| `GET /api/v1/events/stream` | Receive SSE notifications to refresh infrastructure reads | Administrator, operator, viewer |
+
+Telemetry routes use the agent credential to derive the host. The backend
+checks schema version, sample age, size, and values before saving current
+state. A newer snapshot replaces the latest sample atomically. SSE
+notifications carry no inventory or credentials. Clients also refresh
+periodically for heartbeat expiry and missed events.

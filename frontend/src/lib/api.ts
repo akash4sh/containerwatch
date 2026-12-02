@@ -110,9 +110,8 @@ export function createApiClient(base = '/api/v1') {
   };
 }
 
-export const api = createApiClient(
-  import.meta.env.VITE_API_BASE_URL || '/api/v1',
-);
+export const apiBase = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+export const api = createApiClient(apiBase);
 
 export function describeError(error: unknown): string {
   return error instanceof ApiError

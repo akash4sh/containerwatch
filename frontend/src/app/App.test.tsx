@@ -81,7 +81,7 @@ test('authenticated overview renders unavailable data and logs out through the A
   start('/overview');
 
   await screen.findByRole('heading', { name: 'Overview' });
-  expect(screen.getByText('Telemetry unavailable')).toBeVisible();
+  expect(screen.getByText('Overview totals unavailable')).toBeVisible();
   expect(screen.getByText('Total Hosts')).toBeVisible();
   expect(screen.getByRole('heading', { name: 'Host status' })).toBeVisible();
   const navigation = screen.getByRole('navigation', {

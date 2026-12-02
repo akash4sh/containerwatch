@@ -7,7 +7,7 @@ import { Brand } from '../components/Brand';
 import { Notice } from '../components/ui';
 import type { User } from '../features/auth/api';
 import { useAuth } from '../features/auth/useAuth';
-import { describeError } from '../lib/api';
+import { apiBase, describeError } from '../lib/api';
 
 function Sidebar({
   user,
@@ -97,6 +97,18 @@ export function DashboardLayout({
     }
     desktop?.addEventListener('change', closeOnDesktop);
     return () => desktop?.removeEventListener('change', closeOnDesktop);
+  }, []);
+
+  useEffect(() => {
+    if (typeof EventSource === 'undefined') return;
+    const source = new EventSource(
+      apiBase.replace(/\/+$/, '') + '/events/stream',
+      { withCredentials: true },
+    );
+    source.addEventListener('infrastructure', () =>
+      window.dispatchEvent(new Event('cw-infrastructure')),
+    );
+    return () => source.close();
   }, []);
 
   async function logout() {

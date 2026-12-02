@@ -8,19 +8,24 @@ import (
 	"net/http"
 	"os"
 	"time"
+
+	"github.com/akash4sh/containerwatch/agent/internal/collect"
 )
 
 type Config struct {
-	Origin   string
-	CAFile   string
-	StateDir string
-	Interval time.Duration
+	Origin          string
+	CAFile          string
+	StateDir        string
+	Interval        time.Duration
+	CollectInterval time.Duration
+	DockerSocket    string
 }
 
 func LoadConfig() (Config, error) {
 	cfg := Config{
 		Origin: os.Getenv("CW_AGENT_BACKEND_URL"), CAFile: os.Getenv("CW_AGENT_CA_FILE"),
 		StateDir: os.Getenv("CW_AGENT_STATE_DIR"), Interval: 30 * time.Second,
+		CollectInterval: 15 * time.Second, DockerSocket: "/var/run/docker.sock",
 	}
 	if cfg.StateDir == "" {
 		return Config{}, errors.New("CW_AGENT_STATE_DIR is required")
@@ -31,6 +36,16 @@ func LoadConfig() (Config, error) {
 			return Config{}, errors.New("CW_AGENT_HEARTBEAT_INTERVAL must be between 5s and 15m")
 		}
 		cfg.Interval = interval
+	}
+	if socket := os.Getenv("CW_AGENT_DOCKER_SOCKET"); socket != "" {
+		cfg.DockerSocket = socket
+	}
+	if value := os.Getenv("CW_AGENT_TELEMETRY_INTERVAL"); value != "" {
+		interval, err := time.ParseDuration(value)
+		if err != nil || interval < 5*time.Second || interval > 10*time.Minute {
+			return Config{}, errors.New("CW_AGENT_TELEMETRY_INTERVAL must be between 5s and 10m")
+		}
+		cfg.CollectInterval = interval
 	}
 	return cfg, nil
 }
@@ -85,6 +100,22 @@ func Run(ctx context.Context, command, version string, log *slog.Logger) error {
 	log.Info("agent started", "host_id", identity.HostID, "agent_id", identity.AgentID, "version", version)
 	defer log.Info("agent stopped")
 
+	collector, err := collect.New(cfg.DockerSocket)
+	if err != nil {
+		return err
+	}
+	defer collector.Close()
+	sampleCtx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		sendSamples(sampleCtx, client, collector, identity, version, cfg.CollectInterval, log)
+	}()
+	defer func() {
+		cancel()
+		<-done
+	}()
+
 	backoff := time.Second
 	for ctx.Err() == nil {
 		if !time.Now().Before(identity.ExpiresAt) {
@@ -120,4 +151,26 @@ func Run(ctx context.Context, command, version string, log *slog.Logger) error {
 		}
 	}
 	return nil
+}
+
+func sendSamples(ctx context.Context, client *Client, collector *collect.Collector, identity Identity, version string, interval time.Duration, log *slog.Logger) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for ctx.Err() == nil {
+		bounded, cancel := context.WithTimeout(ctx, min(10*time.Second, interval))
+		snapshot := collector.Sample(bounded, version)
+		snapshot.IntervalSeconds = int(interval.Seconds())
+		cancel()
+		if ctx.Err() != nil {
+			return
+		}
+		if err := client.Telemetry(ctx, identity, snapshot); err != nil && ctx.Err() == nil {
+			log.Warn("telemetry delivery failed", "error", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
 }

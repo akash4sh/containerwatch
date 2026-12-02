@@ -18,6 +18,7 @@ import (
 	"github.com/akash4sh/containerwatch/backend/internal/config"
 	"github.com/akash4sh/containerwatch/backend/internal/database"
 	"github.com/akash4sh/containerwatch/backend/internal/hosts"
+	"github.com/akash4sh/containerwatch/backend/internal/telemetry"
 	"github.com/akash4sh/containerwatch/backend/migrations"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -152,6 +153,43 @@ func TestIntegrationHosts(t *testing.T) {
 	status(token.HostID, "pending", operator)
 	expect(request("POST", heartbeat, identity.Credential, metadata, nil), 204)
 	status(token.HostID, "online", viewer)
+	const telemetryPath = "/api/v1/agent/telemetry"
+	containerPath := "/api/v1/containers"
+	sample := telemetry.Snapshot{SchemaVersion: 1, IntervalSeconds: 15, CollectedAt: time.Now().UTC(),
+		AgentVersion: "test", Host: telemetry.Host{Cores: 2}, Docker: "available", Complete: true,
+		Containers: []telemetry.Container{{DockerID: strings.Repeat("a", 64), Name: "sample", Image: "alpine",
+			State: "running", Health: "none", CreatedAt: time.Now().UTC()}},
+	}
+	expect(request("POST", telemetryPath, token.Token, sample, nil), 401)
+	sample.IntervalSeconds = 0
+	expect(request("POST", telemetryPath, identity.Credential, sample, nil), 400)
+	sample.IntervalSeconds = 15
+	expect(request("POST", telemetryPath, identity.Credential, sample, nil), 204)
+	list := func() []hosts.ContainerView {
+		var output struct{ Data pageData[hosts.ContainerView] }
+		must(t, json.Unmarshal(expect(request("GET", containerPath+"?host_id="+token.HostID+"&search=samp&state=running", "", nil, viewer), 200), &output))
+		return output.Data.Items
+	}
+	items := list()
+	if len(items) != 1 || items[0].Stats != nil || items[0].Stale {
+		t.Fatal("incorrect latest inventory")
+	}
+	expect(request("GET", containerPath+"/"+items[0].ID, "", nil, operator), 200)
+	expect(request("GET", path+"/telemetry", "", nil, operator), 200)
+	repeated := sample
+	repeated.Containers = nil
+	expect(request("POST", telemetryPath, identity.Credential, repeated, nil), 204)
+	if len(list()) != 1 {
+		t.Fatal("duplicate sample replaced inventory")
+	}
+	sample.CollectedAt = sample.CollectedAt.Add(time.Second)
+	sample.Docker, sample.Containers, sample.Complete = "unavailable", nil, false
+	expect(request("POST", telemetryPath, identity.Credential, sample, nil), 204)
+	items = list()
+	if len(items) != 1 || !items[0].Stale {
+		t.Fatal("Docker outage did not preserve and mark inventory stale")
+	}
+
 	var lastSeen, unchanged time.Time
 	must(t, pool.QueryRow(ctx, "SELECT last_seen_at FROM hosts WHERE id = $1", token.HostID).Scan(&lastSeen))
 	expect(request("POST", heartbeat, identity.Credential, metadata, nil), 204)

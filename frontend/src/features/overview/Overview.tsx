@@ -125,7 +125,8 @@ export function Overview({ role }: { role: Role }) {
           </p>
         </div>
         <span className="badge">
-          <CircleMinus size={14} aria-hidden="true" /> Telemetry unavailable
+          <CircleMinus size={14} aria-hidden="true" /> Overview totals
+          unavailable
         </span>
       </div>
 
@@ -146,8 +147,8 @@ export function Overview({ role }: { role: Role }) {
           <div className="infrastructure-state">
             <EmptyState
               icon={Server}
-              title="Infrastructure data unavailable"
-              description="Host inventory and metrics will appear after agent enrollment and telemetry are available."
+              title="View current infrastructure"
+              description="Open a host to see current resources and Docker inventory as the agent reports them."
               action={
                 <Link className="button" to="/hosts">
                   View hosts

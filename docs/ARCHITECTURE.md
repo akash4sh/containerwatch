@@ -59,3 +59,11 @@ Browser ---- HTTPS (REST / SSE) ----> Central API ----> PostgreSQL
 
 See the [agent enrollment trust boundary](SECURITY.md) for credential
 rotation, revocation, and reverse proxy requirements.
+
+
+The collector reads Linux host counters and the local Docker Unix socket.
+Each authenticated snapshot replaces current state for that host in one
+transaction. A Docker outage preserves its previous inventory as stale.
+The backend publishes SSE invalidations after writes, and the browser
+refreshes its current views. Periodic refresh covers missed events and
+time-based offline transitions.

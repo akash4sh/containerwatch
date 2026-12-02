@@ -12,6 +12,10 @@ import { EmptyState, Notice } from '../components/ui';
 import { AuthLayout, LoginPage, SetupPage } from '../features/auth/AuthPages';
 import { useAuth } from '../features/auth/useAuth';
 import { AuditPage, HostDetail, HostsPage } from '../features/hosts/Hosts';
+import {
+  ContainerDetail,
+  ContainersPage,
+} from '../features/telemetry/Telemetry';
 import { Overview } from '../features/overview/Overview';
 import { DashboardLayout } from '../layouts/DashboardLayout';
 import { describeError } from '../lib/api';
@@ -82,6 +86,7 @@ function SectionPage({ section }: { section: (typeof sections)[number] }) {
   }
   if (section.path === '/hosts')
     return <HostsPage admin={state.user.role === 'admin'} />;
+  if (section.path === '/containers') return <ContainersPage />;
   if (section.path === '/activity') return <AuditPage />;
   if (section.path === '/overview') return <Overview role={state.user.role} />;
   return (
@@ -145,6 +150,7 @@ export function App() {
             element={<SectionPage section={section} />}
           />
         ))}
+        <Route path="/containers/:containerID" element={<ContainerDetail />} />
         <Route path="/hosts/:hostID" element={<HostDetailRoute />} />
         <Route path="*" element={<NotFound />} />
       </Route>

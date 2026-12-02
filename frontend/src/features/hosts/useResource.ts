@@ -17,9 +17,11 @@ export function useResource<T>(
   useEffect(() => {
     const controller = new AbortController();
     let pending = false;
+    let lastFetch = 0;
     async function fetchData() {
       if (pending) return;
       pending = true;
+      lastFetch = Date.now();
       try {
         const data = await load(controller.signal);
         if (!controller.signal.aborted) setResult({ load, data });
@@ -33,6 +35,11 @@ export function useResource<T>(
       }
     }
     void fetchData();
+    function onInfrastructure() {
+      if (!document.hidden && Date.now() - lastFetch >= 3_000) void fetchData();
+    }
+    if (interval)
+      window.addEventListener('cw-infrastructure', onInfrastructure);
     const timer = interval
       ? window.setInterval(() => {
           if (!document.hidden) void fetchData();
@@ -40,6 +47,7 @@ export function useResource<T>(
       : undefined;
     return () => {
       controller.abort();
+      window.removeEventListener('cw-infrastructure', onInfrastructure);
       window.clearInterval(timer);
     };
   }, [load, interval, revision, refresh]);

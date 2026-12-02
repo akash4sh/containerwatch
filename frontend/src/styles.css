@@ -499,3 +499,7 @@ button:disabled {
 .status-dot.expired {
   @apply bg-[#f3a1ad];
 }
+
+.host-form select {
+  @apply min-h-11 rounded-lg border border-border bg-canvas px-3 text-ink;
+}

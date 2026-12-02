@@ -22,15 +22,20 @@ func (a *API) hostRoutes(r chi.Router) {
 		r.With(read).Get("/", a.endpoint(a.listHosts))
 		r.With(admin, a.sameOrigin, a.rateEnrollment).Post("/enrollment", a.endpoint(a.createHost))
 		r.With(read).Get("/{hostID}", a.endpoint(a.hostDetail))
+		r.With(read).Get("/{hostID}/telemetry", a.endpoint(a.hostTelemetry))
 		r.With(admin, a.sameOrigin).Patch("/{hostID}", a.endpoint(a.renameHost))
 		r.With(admin, a.sameOrigin).Post("/{hostID}/revoke-agent", a.endpoint(a.revokeAgent))
 		r.With(admin, a.sameOrigin, a.rateEnrollment).Post("/{hostID}/rotate-credential", a.endpoint(a.rotateAgent))
 	})
+	r.With(a.authenticate, read).Get(eventPath, a.endpoint(a.streamEvents))
+	r.With(a.authenticate, read).Get("/api/v1/containers", a.endpoint(a.listContainers))
+	r.With(a.authenticate, read).Get("/api/v1/containers/{containerID}", a.endpoint(a.containerDetail))
 	r.With(a.authenticate, admin).Get("/api/v1/audit-events", a.endpoint(a.listAudit))
 	r.Route("/api/v1/agent", func(r chi.Router) {
 		r.Use(a.requireAgentHTTPS)
 		r.With(a.rateEnrollment).Post("/enroll", a.endpoint(a.enrollAgent))
 		r.Post("/heartbeat", a.endpoint(a.heartbeat))
+		r.Post("/telemetry", a.endpoint(a.ingestTelemetry))
 	})
 }
 
@@ -278,6 +283,7 @@ func (a *API) heartbeat(w http.ResponseWriter, r *http.Request) error {
 	if err := a.hosts.Heartbeat(r.Context(), bearer(r), input.Metadata); err != nil {
 		return hostError(err)
 	}
+	a.events.notify()
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
