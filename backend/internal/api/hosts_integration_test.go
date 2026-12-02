@@ -1,0 +1,207 @@
+package api
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/akash4sh/containerwatch/backend/internal/auth"
+	"github.com/akash4sh/containerwatch/backend/internal/config"
+	"github.com/akash4sh/containerwatch/backend/internal/database"
+	"github.com/akash4sh/containerwatch/backend/internal/hosts"
+	"github.com/akash4sh/containerwatch/backend/migrations"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+func TestIntegrationHosts(t *testing.T) {
+	dsn := os.Getenv("TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("set TEST_DATABASE_URL to a dedicated PostgreSQL test database")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	root, err := database.Open(ctx, dsn)
+	must(t, err)
+	defer root.Close()
+	schema := "cw_hosts_" + strings.ToLower(rand.Text())
+	identifier := pgx.Identifier{schema}.Sanitize()
+	_, err = root.Exec(ctx, "CREATE SCHEMA "+identifier)
+	must(t, err)
+	defer func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_, err := root.Exec(cleanup, "DROP SCHEMA "+identifier+" CASCADE")
+		if err != nil {
+			t.Error(err)
+		}
+	}()
+	poolConfig, err := pgxpool.ParseConfig(dsn)
+	must(t, err)
+	poolConfig.ConnConfig.RuntimeParams["search_path"] = schema
+	pool, err := pgxpool.NewWithConfig(ctx, poolConfig)
+	must(t, err)
+	defer pool.Close()
+	must(t, migrations.Apply(ctx, pool))
+	must(t, migrations.Verify(ctx, pool))
+	password := rand.Text()
+	must(t, auth.Bootstrap(ctx, pool, "admin@example.test", password))
+	for _, role := range []string{"operator", "viewer"} {
+		_, err := pool.Exec(ctx, `INSERT INTO users (email, display_name, role, password_hash)
+			SELECT $1, $2, $2, password_hash FROM users WHERE role = 'admin'`, role+"@example.test", role)
+		must(t, err)
+	}
+	cfg := config.Config{Origin: "https://watch.example", Secure: true, SessionTTL: time.Hour}
+	handler := New(auth.New(pool, cfg.SessionTTL), hosts.New(pool, 15*time.Second), cfg, testLogger(), func(context.Context) error { return nil })
+	var requests atomic.Int32
+	request := func(method, path, token string, body any, cookie *http.Cookie) *httptest.ResponseRecorder {
+		var input bytes.Buffer
+		if body != nil {
+			if err := json.NewEncoder(&input).Encode(body); err != nil {
+				panic(err)
+			}
+		}
+		r := httptest.NewRequest(method, cfg.Origin+path, &input)
+		r.RemoteAddr = "192.0.2." + strconv.Itoa(int(requests.Add(1))) + ":1234"
+		r.Header.Set("Origin", cfg.Origin)
+		r.Header.Set("Content-Type", "application/json")
+		if token != "" {
+			r.Header.Set("Authorization", "Bearer "+token)
+		}
+		if cookie != nil {
+			r.AddCookie(cookie)
+		}
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		return w
+	}
+	expect := func(w *httptest.ResponseRecorder, status int) []byte {
+		t.Helper()
+		if w.Code != status {
+			t.Fatalf("expected status %d, got %d", status, w.Code)
+		}
+		return w.Body.Bytes()
+	}
+	login := func(role string) *http.Cookie {
+		w := request("POST", "/api/v1/auth/login", "", map[string]string{"email": role + "@example.test", "password": password}, nil)
+		expect(w, 200)
+		return w.Result().Cookies()[0]
+	}
+	base := "/api/v1/hosts"
+	enrollPath, heartbeat := "/api/v1/agent/enroll", "/api/v1/agent/heartbeat"
+	metadata := heartbeatInput{SchemaVersion: 1, Health: "ok", Metadata: hosts.Metadata{Hostname: "host.test", OS: "linux", Architecture: "amd64", AgentVersion: "test"}}
+	admin, operator, viewer := login("admin"), login("operator"), login("viewer")
+	createRequest := map[string]string{"display_name": "Test host"}
+	for _, cookie := range []*http.Cookie{operator, viewer} {
+		expect(request("GET", base, "", nil, cookie), 200)
+		expect(request("POST", base+"/enrollment", "", createRequest, cookie), 403)
+		expect(request("GET", "/api/v1/audit-events", "", nil, cookie), 403)
+	}
+	expect(request("GET", base, "", nil, nil), 401)
+	create := func() hosts.Enrollment {
+		var response struct{ Data hosts.Enrollment }
+		must(t, json.Unmarshal(expect(request("POST", base+"/enrollment", "", createRequest, admin), 201), &response))
+		return response.Data
+	}
+	status := func(id, expected string, cookie *http.Cookie) {
+		var response struct{ Data hosts.Host }
+		must(t, json.Unmarshal(expect(request("GET", base+"/"+id, "", nil, cookie), 200), &response))
+		if response.Data.Status != expected {
+			t.Fatalf("host status %q, expected %q", response.Data.Status, expected)
+		}
+	}
+	token := create()
+	if len(token.Token) != 47 || !token.ExpiresAt.After(time.Now()) {
+		t.Fatal("invalid enrollment token or expiry")
+	}
+	status(token.HostID, "pending", viewer)
+	path := base + "/" + token.HostID
+	for _, cookie := range []*http.Cookie{operator, viewer} {
+		expect(request("PATCH", path, "", createRequest, cookie), 403)
+		expect(request("POST", path+"/rotate-credential", "", nil, cookie), 403)
+		expect(request("POST", path+"/revoke-agent", "", nil, cookie), 403)
+	}
+	expect(request("PATCH", path, "", map[string]string{"display_name": "Renamed host"}, admin), 204)
+	expect(request("POST", heartbeat, token.Token, metadata, admin), 401)
+	expect(request("POST", enrollPath, "invalid", metadata, nil), 401)
+
+	results := make(chan *httptest.ResponseRecorder, 2)
+	for range 2 {
+		go func() { results <- request("POST", enrollPath, token.Token, metadata, nil) }()
+	}
+	first, second := <-results, <-results
+	if first.Code != 201 {
+		first, second = second, first
+	}
+	var enrollment struct{ Data hosts.Identity }
+	must(t, json.Unmarshal(expect(first, 201), &enrollment))
+	expect(second, 401)
+	identity := enrollment.Data
+	if identity.HostID != token.HostID {
+		t.Fatal("agent bound to wrong host")
+	}
+	status(token.HostID, "pending", operator)
+	expect(request("POST", heartbeat, identity.Credential, metadata, nil), 204)
+	status(token.HostID, "online", viewer)
+	var lastSeen, unchanged time.Time
+	must(t, pool.QueryRow(ctx, "SELECT last_seen_at FROM hosts WHERE id = $1", token.HostID).Scan(&lastSeen))
+	expect(request("POST", heartbeat, identity.Credential, metadata, nil), 204)
+	must(t, pool.QueryRow(ctx, "SELECT last_seen_at FROM hosts WHERE id = $1", token.HostID).Scan(&unchanged))
+	if !lastSeen.Equal(unchanged) {
+		t.Fatal("identical heartbeat burst was written twice")
+	}
+	_, err = pool.Exec(ctx, "UPDATE hosts SET last_seen_at = now() - interval '16 seconds' WHERE id = $1", token.HostID)
+	must(t, err)
+	status(token.HostID, "offline", viewer)
+	expect(request("POST", heartbeat, identity.Credential, metadata, nil), 204)
+	status(token.HostID, "online", viewer)
+	var rotated struct{ Data hosts.Enrollment }
+	must(t, json.Unmarshal(expect(request("POST", path+"/rotate-credential", "", nil, admin), 201), &rotated))
+	expect(request("POST", heartbeat, identity.Credential, metadata, nil), 401)
+	must(t, json.Unmarshal(expect(request("POST", enrollPath, rotated.Data.Token, metadata, nil), 201), &enrollment))
+	if enrollment.Data.AgentID == identity.AgentID || enrollment.Data.Credential == identity.Credential || enrollment.Data.HostID != identity.HostID {
+		t.Fatal("rotation did not preserve host and replace identity")
+	}
+	status(token.HostID, "pending", viewer)
+	_, err = pool.Exec(ctx, "UPDATE agent_credentials SET created_at = now() - interval '2 hours', expires_at = now() - interval '1 hour' WHERE id = $1", enrollment.Data.AgentID)
+	must(t, err)
+	expect(request("POST", heartbeat, enrollment.Data.Credential, metadata, nil), 401)
+	status(token.HostID, "expired", viewer)
+
+	expired := create()
+	_, err = pool.Exec(ctx, "UPDATE enrollment_tokens SET created_at = now() - interval '2 hours', expires_at = now() - interval '1 hour' WHERE host_id = $1", expired.HostID)
+	must(t, err)
+	expect(request("POST", enrollPath, expired.Token, metadata, nil), 401)
+	status(expired.HostID, "expired", viewer)
+	revoked := create()
+	expect(request("POST", base+"/"+revoked.HostID+"/revoke-agent", "", nil, admin), 204)
+	expect(request("POST", enrollPath, revoked.Token, metadata, nil), 401)
+	status(revoked.HostID, "revoked", viewer)
+	expect(request("POST", path+"/revoke-agent", "", nil, admin), 204)
+	status(token.HostID, "revoked", viewer)
+	output := expect(request("GET", "/api/v1/audit-events", "", nil, admin), 200)
+	for _, event := range []string{"enrollment_token_created", "agent_enrolled", "agent_credential_rotated", "agent_access_revoked", "host_renamed"} {
+		if !bytes.Contains(output, []byte(event)) {
+			t.Errorf("missing audit event %s", event)
+		}
+	}
+	for _, raw := range []string{token.Token, identity.Credential, rotated.Data.Token} {
+		if bytes.Contains(output, []byte(raw)) || bytes.Contains(expect(request("GET", base, "", nil, viewer), 200), []byte(raw)) {
+			t.Fatal("secret leaked in read API")
+		}
+	}
+	plain := httptest.NewRequest("POST", "http://watch.example"+enrollPath, nil)
+	plain.Header.Set("X-Forwarded-Proto", "https")
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, plain)
+	expect(w, 403)
+}

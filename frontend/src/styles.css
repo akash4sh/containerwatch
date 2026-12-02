@@ -1,0 +1,501 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
+  --color-ink: #edecf3;
+  --color-muted: #a3a2b4;
+  --color-canvas: #101118;
+  --color-panel: #171821;
+  --color-border: #2c2d3a;
+  --color-accent: #b8a6ff;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  @apply min-w-0 bg-canvas font-sans text-ink antialiased;
+}
+
+h1 {
+  @apply text-3xl font-semibold tracking-tight;
+}
+
+button:enabled {
+  @apply cursor-pointer;
+}
+
+button:disabled {
+  @apply cursor-not-allowed opacity-55;
+}
+
+:focus-visible {
+  @apply outline-2 outline-offset-3 outline-accent;
+}
+
+.muted {
+  @apply text-muted;
+}
+
+.button {
+  @apply inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-[#22232e] px-3.5 py-2 text-sm font-medium text-ink hover:border-[#53536a] hover:bg-[#2a2b39];
+}
+
+.button-primary {
+  @apply border-transparent bg-[#a78bfa] font-semibold text-[#181325] hover:border-transparent hover:bg-[#c0aaff];
+}
+
+.icon-button {
+  @apply inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-[#232431] hover:text-ink;
+}
+
+.text-link {
+  @apply rounded-xs text-sm font-medium text-accent hover:underline;
+}
+
+.panel {
+  @apply min-w-0 rounded-xl border border-border bg-panel shadow-[0_2px_7px_#0002];
+}
+
+.notice {
+  @apply mt-4 rounded-lg border border-[#4a3d6a] bg-[#211a31] px-3.5 py-3 text-sm text-[#e0d4ff];
+}
+
+.notice-error {
+  @apply border-[#633747] bg-[#2b1d27] text-[#ffd0d9];
+}
+
+.brand {
+  @apply inline-flex items-center gap-2.5 whitespace-nowrap;
+}
+
+.brand-mark {
+  @apply inline-flex size-9 shrink-0 items-center justify-center rounded-[10px] border border-[#6850ad] bg-[#a78bfa] text-[#1e1435];
+}
+
+.brand-name {
+  @apply text-[1.05rem] leading-none font-semibold tracking-tight;
+}
+
+.app-shell {
+  @apply min-h-screen;
+  --sidebar-width: 14.5rem;
+}
+
+.app-shell-compact {
+  --sidebar-width: 4.5rem;
+}
+
+.desktop-sidebar {
+  @apply fixed inset-y-0 left-0 z-10 hidden border-r border-border bg-[#14151d];
+  width: var(--sidebar-width);
+}
+
+.sidebar-content {
+  @apply flex h-full w-full flex-col overflow-y-auto px-3;
+}
+
+.sidebar-brand {
+  @apply flex h-17 shrink-0 items-center justify-between px-2;
+}
+
+.nav-list {
+  @apply grid gap-1 pt-5;
+}
+
+.nav-label {
+  @apply mb-1 px-2.5 text-xs font-semibold tracking-[0.12em] text-muted uppercase;
+}
+
+.nav-item {
+  @apply flex min-h-10 items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium text-muted hover:bg-[#21222d] hover:text-ink;
+}
+
+.nav-item.active {
+  @apply bg-[#29223b] text-[#cfbfff];
+}
+
+.nav-item svg {
+  @apply shrink-0;
+}
+
+.is-compact .nav-item {
+  @apply justify-center;
+}
+
+.is-compact .sidebar-brand,
+.is-compact .sidebar-account {
+  @apply justify-center px-0;
+}
+
+.sidebar-account {
+  @apply mt-auto flex items-center gap-2.5 border-t border-border px-2 py-4;
+}
+
+.avatar {
+  @apply flex size-9 shrink-0 items-center justify-center rounded-full border border-[#4a3c64] bg-[#2b2340] text-sm font-semibold text-[#d2c0ff];
+}
+
+.account-text {
+  @apply grid min-w-0 text-sm;
+}
+
+.account-text strong {
+  @apply truncate font-medium;
+}
+
+.account-text span {
+  @apply text-muted capitalize;
+}
+
+.mobile-drawer {
+  @apply fixed inset-y-0 left-0 m-0 mr-auto h-dvh max-h-none w-[min(18rem,90vw)] max-w-none border-r border-border bg-panel text-ink;
+}
+
+.mobile-drawer::backdrop {
+  @apply bg-black/65;
+}
+
+.app-content {
+  @apply min-w-0;
+}
+
+.topbar {
+  @apply sticky top-0 z-10 flex h-17 items-center justify-between gap-2 border-b border-border bg-[#14151d] px-4 sm:px-6;
+}
+
+.topbar-start {
+  @apply flex min-w-0 items-center gap-2.5;
+}
+
+.topbar-divider {
+  @apply h-5 w-px shrink-0 bg-border;
+}
+
+.topbar-location {
+  @apply truncate text-sm font-medium text-ink;
+}
+
+.desktop-toggle {
+  @apply hidden;
+}
+
+.sign-out {
+  @apply border-transparent bg-transparent px-2.5 text-muted hover:border-border hover:bg-panel hover:text-ink;
+}
+
+.content-inner {
+  @apply mx-auto max-w-[93rem] px-4 py-7 sm:px-6 lg:px-8 lg:py-9;
+}
+
+.skip-link {
+  @apply sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-30 focus:rounded focus:bg-accent focus:px-3 focus:py-2 focus:text-canvas;
+}
+
+.dashboard-page {
+  @apply grid gap-5;
+}
+
+.page-heading {
+  @apply grid gap-1.5;
+}
+
+.overview-heading {
+  @apply mb-1 flex flex-wrap items-end justify-between gap-x-5 gap-y-3;
+}
+
+.overview-heading h1 {
+  @apply mb-1.5;
+}
+
+.badge {
+  @apply inline-flex min-h-7 items-center gap-1.5 rounded-full border border-border bg-panel px-2.5 text-xs font-medium text-muted;
+}
+
+.metrics {
+  @apply grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-6;
+}
+
+.metric {
+  @apply px-3.5 py-3.5 sm:px-4 sm:py-4;
+}
+
+.metric dt {
+  @apply flex min-h-10 items-center gap-2.5 text-sm leading-snug font-medium text-muted;
+}
+
+.metric-icon {
+  @apply inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#292339] text-accent;
+}
+
+.metric dd {
+  @apply mt-2 text-[1.65rem] leading-none font-semibold text-ink;
+}
+
+.metric-icon.online,
+.metric-icon.running {
+  @apply bg-[#19312f] text-[#79d9b9];
+}
+
+.metric-icon.stopped {
+  @apply bg-[#343022] text-[#e9bd72];
+}
+
+.metric-icon.unhealthy {
+  @apply bg-[#362630] text-[#f3a1ad];
+}
+
+.overview-grid {
+  @apply grid gap-4 lg:grid-cols-2;
+}
+
+.overview-primary {
+  @apply xl:grid-cols-[1.5fr_1fr];
+}
+
+.primary-panel {
+  @apply flex flex-col;
+}
+
+.panel-heading {
+  @apply flex min-h-15 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border px-4 py-3 sm:px-5;
+}
+
+.panel-label {
+  @apply flex items-center gap-2.5;
+}
+
+.panel-label h2 {
+  @apply text-[0.98rem] font-semibold;
+}
+
+.heading-icon {
+  @apply text-accent;
+}
+
+.empty-state {
+  @apply flex min-w-0 flex-1 flex-col items-center justify-center gap-2 px-5 py-10 text-center;
+}
+
+.empty-state .muted {
+  @apply max-w-[34ch] text-sm leading-relaxed;
+}
+
+.empty-icon {
+  @apply mb-1.5 inline-flex size-12 items-center justify-center rounded-[13px] border border-[#3c334f] bg-[#251f34] text-accent;
+}
+
+.empty-title {
+  @apply font-medium;
+}
+
+.empty-state .button {
+  @apply mt-2;
+}
+
+.infrastructure-state {
+  @apply flex min-h-58 grow;
+  background-image: radial-gradient(#ffffff0d 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.status-list {
+  @apply divide-y divide-border px-4 sm:px-5;
+}
+
+.status-row {
+  @apply flex min-h-11 items-center justify-between gap-3 text-sm;
+}
+
+.status-row dt {
+  @apply flex items-center gap-2.5 text-muted;
+}
+
+.status-dot {
+  @apply size-2 rounded-full bg-[#9291a4];
+}
+
+.status-dot.online,
+.status-dot.running {
+  @apply bg-[#73cdb2];
+}
+
+.status-dot.stopped {
+  @apply bg-[#e9bd72];
+}
+
+.status-dot.unhealthy {
+  @apply bg-[#f3a1ad];
+}
+
+.auth-layout {
+  @apply grid min-h-dvh lg:grid-cols-[minmax(31rem,1.1fr)_1fr];
+}
+
+.auth-main {
+  @apply flex min-w-0 flex-col px-5 pt-7 pb-10 sm:px-9 lg:px-11;
+}
+
+.auth-main > .brand {
+  @apply self-start;
+}
+
+.auth-content {
+  @apply mx-auto flex w-full max-w-[28rem] grow flex-col justify-center pt-16 pb-10 lg:py-16;
+}
+
+.auth-content h1 {
+  @apply text-4xl;
+}
+
+.auth-description {
+  @apply mt-2.5;
+}
+
+.auth-footer {
+  @apply mt-6 text-sm;
+}
+
+.login-form {
+  @apply mt-7 grid gap-4.5;
+}
+
+.field {
+  @apply grid gap-2;
+}
+
+.field label {
+  @apply text-sm font-medium;
+}
+
+.field input {
+  @apply min-h-11 w-full rounded-lg border border-[#404152] bg-panel px-3.5 text-base text-ink placeholder:text-muted;
+}
+
+.field input[aria-invalid='true'] {
+  @apply border-[#ad6377];
+}
+
+.field-error {
+  @apply text-sm text-[#f8adbc];
+}
+
+.auth-art {
+  @apply relative hidden items-center justify-center overflow-hidden border-l border-border bg-[#181624] lg:flex;
+  background-image: radial-gradient(#b9a0ef23 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.auth-topology {
+  @apply relative grid size-[min(25vw,19rem)] place-items-center rounded-full border border-[#4b3e69] bg-[#201b30];
+  box-shadow:
+    0 0 0 2rem #211a3270,
+    0 0 0 4rem #211a3240;
+}
+
+.topology-node {
+  @apply absolute grid place-items-center rounded-2xl border border-[#594781] bg-[#302449] text-accent shadow-[0_8px_30px_#0c091955];
+}
+
+.topology-center {
+  @apply size-28;
+}
+
+.topology-server {
+  @apply top-[10%] left-[-6%] size-17;
+}
+
+.topology-stack {
+  @apply right-[-6%] bottom-[10%] size-17;
+}
+
+.setup-steps {
+  @apply mt-6 list-decimal space-y-3 pl-6 text-sm leading-relaxed text-muted;
+}
+
+.setup-code {
+  @apply my-4 overflow-x-auto rounded-lg border border-border bg-panel p-3.5 text-sm;
+}
+
+.setup-return {
+  @apply mt-5;
+}
+
+.screen-state {
+  @apply grid min-h-dvh place-items-center px-4 py-8;
+}
+
+.screen-panel {
+  @apply grid w-full max-w-md justify-items-start gap-4 p-6;
+}
+
+.screen-panel .notice {
+  @apply mt-0;
+}
+
+@media (min-width: 48rem) {
+  .desktop-sidebar,
+  .desktop-toggle {
+    display: initial;
+  }
+
+  .desktop-toggle {
+    display: inline-flex;
+  }
+
+  .mobile-toggle,
+  .mobile-drawer {
+    display: none;
+  }
+
+  .app-content {
+    margin-left: var(--sidebar-width);
+  }
+}
+
+.host-form {
+  @apply grid gap-3 p-5;
+}
+
+.host-actions {
+  @apply flex flex-wrap items-center gap-2;
+}
+
+.host-table {
+  @apply overflow-x-auto;
+}
+
+.host-table table {
+  @apply w-full text-left text-sm;
+}
+
+.host-table th,
+.host-table td {
+  @apply border-b border-border px-4 py-3;
+}
+
+.host-table th {
+  @apply whitespace-nowrap font-medium text-muted;
+}
+
+.host-table tr:last-child td {
+  @apply border-b-0;
+}
+
+.host-metadata {
+  @apply grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3;
+}
+
+.host-metadata dd {
+  @apply mt-1 wrap-anywhere;
+}
+
+.status-dot.pending {
+  @apply bg-[#e9bd72];
+}
+
+.status-dot.revoked,
+.status-dot.expired {
+  @apply bg-[#f3a1ad];
+}

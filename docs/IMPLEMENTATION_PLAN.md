@@ -1,0 +1,170 @@
+# Implementation plan
+
+Complete milestones in order. Record commands, outcomes, and remaining
+verification before marking each milestone complete. See the
+[product specification](../ContainerWatch_Codex_Specification.md) for
+full requirements and the release definition of done.
+
+## Milestone 0 — Repository foundation
+
+- [x] Inspect repository.
+- [x] Initialize monorepo and documentation.
+- [x] Add Makefile and environment example.
+- [x] Add formatting/linting conventions.
+- [x] Add GitHub Actions skeleton.
+- [x] Add implementation checklist.
+
+**Acceptance:** A new contributor can understand the repository and run
+documented development commands.
+
+**Verification.** `make help`, `make check`, and `git diff --check` passed.
+A fresh repository snapshot also passed `make check` and staged whitespace
+checks. The GitHub Actions workflow parsed locally. Its first hosted run
+is pending. Component builds start with Milestone 1.
+
+## Milestone 1 — Backend foundation
+
+- [x] Go service and configuration.
+- [x] PostgreSQL connection.
+- [x] Versioned migrations.
+- [x] Health and readiness endpoints.
+- [x] Structured logging and request IDs.
+- [x] Initial user/bootstrap authentication.
+- [x] RBAC middleware.
+- [x] OpenAPI baseline.
+
+**Acceptance:** Backend starts locally, connects to PostgreSQL, migrates
+schema and supports login/logout/current-user endpoints with tests.
+
+**Verification.** `make check`, `make backend-check` (gofmt check,
+`go vet`, tests, and build), and `make backend-integration` passed. The
+integration suite ran with the race detector against PostgreSQL 17.12
+and exercised clean and concurrent migrations, readiness on schema
+drift and unavailable connections, bootstrap, session expiry and
+revocation, authentication, and RBAC. A compiled-server smoke test
+passed migration, bootstrap, HTTP auth and health checks, and graceful
+shutdown. The OpenAPI references and CI configuration parsed locally.
+`govulncheck` found no vulnerabilities. The hosted CI run is pending.
+
+**Scope.** The initial migration covers users, sessions, and installation
+state. Monitoring schemas follow with their features. Login limits apply
+per API instance and per direct peer, including a shared reverse proxy.
+
+## Milestone 2 — Frontend foundation
+
+- [x] React + TypeScript + Vite.
+- [x] Tailwind setup.
+- [x] Application layout and navigation.
+- [x] Login page.
+- [x] Protected routes.
+- [x] API client and error handling.
+- [x] Dashboard shell with real empty states.
+
+**Acceptance:** User can log in and navigate a polished application
+shell. No fake operational metrics.
+
+**Verification.** A clean `npm ci`, `make frontend-check` (Prettier,
+strict TypeScript, ESLint, 10 tests, production build), `make check`,
+`make backend-check`, and `make backend-integration` passed. Chrome
+verified the Vite development server and production build with the Go
+API and PostgreSQL 17.12. The smoke test covered CLI administrator
+setup, login, current-user restoration, logout, session expiration,
+protected routes for all roles, mobile navigation, and API recovery.
+An HTTPS run verified the Secure HttpOnly cookie and rejection of a
+mismatched origin. The frontend CI job passed local structure checks.
+
+**Scope.** The setup page guides the existing CLI bootstrap. Dashboard
+metrics and monitoring sections show unavailable states until their
+APIs exist. The production routing example is documented in the frontend
+guide. Hosted CI and the full Compose deployment remain pending.
+
+## Milestone 3 — Agent enrollment and host registration
+
+- [x] One-time enrollment token flow.
+- [x] Agent credential exchange.
+- [x] Host registration and metadata.
+- [x] Agent heartbeat.
+- [x] Online/offline status calculation.
+- [x] Host list and host details.
+
+**Acceptance:** A real agent can enroll and cause its host to appear
+online in the UI. Revoked credentials are rejected.
+
+**Verification.** Repository checks, Go formatting and vet, agent race
+tests and build, backend unit and race-enabled integration tests, and 11
+frontend tests and the production build passed. Both migrations applied
+to clean PostgreSQL 17.12. Integration tests covered role permissions,
+token expiry and concurrent reuse, invalid and expired credentials,
+rotation, revocation, heartbeat freshness, and audit events. Chrome and
+the compiled Linux agent verified enrollment, online/offline status,
+rotation, and revocation through an HTTPS proxy with a private test CA.
+The existing local Compose build passed its login and restart checks.
+
+**Scope.** Credential rotation requires one-time re-enrollment on the
+host. Agents require HTTPS ingress. The loopback HTTP Compose setup
+serves browser development. Hosted CI and a systemd deployment remain
+to be exercised.
+
+## Milestone 4 — Docker and host collectors
+
+- [ ] Docker inventory collector.
+- [ ] Host metrics collector.
+- [ ] Container stats collector.
+- [ ] Telemetry ingestion and validation.
+- [ ] Container list/detail pages.
+- [ ] Host and container live status updates.
+
+**Acceptance:** A real Docker host displays its containers and real
+resource metrics. Unsupported metrics are shown as unavailable.
+
+## Milestone 5 — Historical monitoring
+
+- [ ] Metric persistence.
+- [ ] Time-series query endpoints.
+- [ ] Retention and aggregation job.
+- [ ] Host and container charts.
+- [ ] Time range filters.
+
+**Acceptance:** Charts show persisted samples across page reloads and
+respect retention/query limits.
+
+## Milestone 6 — Logs and safe container actions
+
+- [ ] On-demand log retrieval.
+- [ ] Bounded live log streaming.
+- [ ] Start/stop/restart/pause/unpause.
+- [ ] Confirmation dialogs.
+- [ ] Role checks.
+- [ ] Audit events.
+
+**Acceptance:** Authorized users can view logs and perform supported
+actions on a test container; unauthorized users cannot.
+
+## Milestone 7 — Applications and alerts
+
+- [ ] Docker Compose grouping.
+- [ ] Application health summary.
+- [ ] Alert rules.
+- [ ] Alert evaluation and deduplication.
+- [ ] In-app alerts and acknowledgement.
+- [ ] Webhook notifications if practical.
+
+**Acceptance:** Compose applications group correctly and alert
+conditions produce traceable alert lifecycle events.
+
+## Milestone 8 — Production readiness
+
+- [ ] Security review.
+- [ ] Resource and query limits.
+- [ ] Database backup/restore.
+- [ ] Docker Compose production deployment.
+- [ ] Agent systemd installation.
+- [ ] Upgrade documentation.
+- [ ] End-to-end smoke tests.
+- [ ] GitHub Actions CI.
+- [ ] Release workflow and versioning.
+- [ ] Screenshots and complete README.
+
+**Acceptance:** A clean installation can be deployed by following
+documentation, enrolled agents report real data, and all critical
+workflows pass tests.

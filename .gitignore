@@ -1,0 +1,24 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.local
+*.key
+*.pem
+
+# Go outputs
+/bin/
+/backend/server
+/agent/containerwatch-agent
+*.test
+coverage.out
+
+# Frontend dependencies and build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Local tooling
+__pycache__/
+.DS_Store

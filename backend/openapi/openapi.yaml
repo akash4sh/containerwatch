@@ -1,0 +1,648 @@
+openapi: 3.1.0
+info:
+  title: ContainerWatch API
+  version: 1.0.0
+servers:
+  - url: /
+paths:
+  /healthz:
+    get:
+      operationId: health
+      summary: Check application liveness
+      responses:
+        '200':
+          $ref: '#/components/responses/Healthy'
+  /readyz:
+    get:
+      operationId: readiness
+      summary: Check PostgreSQL connectivity and migration state
+      responses:
+        '200':
+          $ref: '#/components/responses/Healthy'
+        '503':
+          $ref: '#/components/responses/Error'
+  /api/v1/auth/login:
+    post:
+      operationId: login
+      summary: Verify credentials and issue a session cookie
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+                password:
+                  type: string
+                  minLength: 1
+                  description: Maximum 1024 UTF-8 bytes.
+                  writeOnly: true
+      responses:
+        '200':
+          description: Authenticated user and new session cookie.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Set-Cookie:
+              $ref: '#/components/headers/SessionCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '415':
+          $ref: '#/components/responses/Error'
+        '429':
+          description: Login rate limit or concurrency limit reached.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Retry-After:
+              schema:
+                type: integer
+                example: 60
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/Error'
+  /api/v1/auth/logout:
+    post:
+      operationId: logout
+      summary: Revoke the current session and clear the cookie
+      security:
+        - session: []
+        - developmentSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      responses:
+        '204':
+          description: Session revoked.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Set-Cookie:
+              $ref: '#/components/headers/SessionCookie'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+  /api/v1/auth/me:
+    get:
+      operationId: currentUser
+      summary: Read the current user and role
+      security:
+        - session: []
+        - developmentSession: []
+      responses:
+        '200':
+          description: Authenticated user.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+  /api/v1/hosts:
+    get:
+      operationId: listHosts
+      summary: List registered hosts
+      security:
+        - session: []
+        - developmentSession: []
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Successful operation.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/HostPage'
+                  request_id:
+                    type: string
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+  /api/v1/hosts/enrollment:
+    post:
+      operationId: createHostEnrollment
+      summary: Register a host and return its one-time enrollment token
+      security:
+        - session: []
+        - developmentSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HostName'
+      responses:
+        '201':
+          description: Successful operation.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Enrollment'
+                  request_id:
+                    type: string
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '415':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+  /api/v1/hosts/{hostID}:
+    get:
+      operationId: getHost
+      summary: Read host metadata and connection status
+      security:
+        - session: []
+        - developmentSession: []
+      parameters:
+        - $ref: '#/components/parameters/HostID'
+      responses:
+        '200':
+          description: Successful operation.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Host'
+                  request_id:
+                    type: string
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: renameHost
+      summary: Update a host display name
+      security:
+        - session: []
+        - developmentSession: []
+      parameters:
+        - $ref: '#/components/parameters/HostID'
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HostName'
+      responses:
+        '204':
+          description: Successful operation.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '415':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+  /api/v1/hosts/{hostID}/rotate-credential:
+    post:
+      operationId: rotateAgentCredential
+      summary: Revoke current access and issue a replacement enrollment token
+      security:
+        - session: []
+        - developmentSession: []
+      parameters:
+        - $ref: '#/components/parameters/HostID'
+        - $ref: '#/components/parameters/Origin'
+      responses:
+        '201':
+          description: Successful operation.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Enrollment'
+                  request_id:
+                    type: string
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+  /api/v1/hosts/{hostID}/revoke-agent:
+    post:
+      operationId: revokeAgent
+      summary: Revoke current credentials and unused enrollment tokens
+      security:
+        - session: []
+        - developmentSession: []
+      parameters:
+        - $ref: '#/components/parameters/HostID'
+        - $ref: '#/components/parameters/Origin'
+      responses:
+        '204':
+          description: Successful operation.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+  /api/v1/agent/enroll:
+    post:
+      operationId: enrollAgent
+      summary: Exchange a one-time token for an agent credential over HTTPS
+      security:
+        - enrollmentToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentMetadata'
+      responses:
+        '201':
+          description: Successful operation.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/AgentIdentity'
+                  request_id:
+                    type: string
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '415':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+  /api/v1/agent/heartbeat:
+    post:
+      operationId: agentHeartbeat
+      summary: Record an authenticated heartbeat over HTTPS
+      security:
+        - agentCredential: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentMetadata'
+      responses:
+        '204':
+          description: Successful operation.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '415':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+  /api/v1/audit-events:
+    get:
+      operationId: listAuditEvents
+      summary: List host and agent audit events (administrator only)
+      security:
+        - session: []
+        - developmentSession: []
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Successful operation.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/AuditPage'
+                  request_id:
+                    type: string
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+components:
+  securitySchemes:
+    enrollmentToken:
+      type: http
+      scheme: bearer
+      description: One-time host-bound token, valid for 15 minutes.
+    agentCredential:
+      type: http
+      scheme: bearer
+      description: Host-bound credential, valid for 90 days unless revoked.
+    session:
+      type: apiKey
+      in: cookie
+      name: __Host-containerwatch_session
+    developmentSession:
+      type: apiKey
+      in: cookie
+      name: containerwatch_session
+      description: Loopback HTTP development only.
+  parameters:
+    HostID:
+      name: hostID
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
+    Offset:
+      name: offset
+      in: query
+      schema:
+        type: integer
+        minimum: 0
+        maximum: 1000000
+        default: 0
+    Origin:
+      name: Origin
+      in: header
+      required: true
+      description: Must exactly match the configured application origin.
+      schema:
+        type: string
+  headers:
+    RequestID:
+      description: Server-generated identifier for this request.
+      schema:
+        type: string
+    SessionCookie:
+      description: HttpOnly session cookie with SameSite=Lax and Secure in production.
+      schema:
+        type: string
+  responses:
+    Healthy:
+      description: Probe succeeded.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data, request_id]
+            properties:
+              request_id:
+                type: string
+              data:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    const: ok
+    Error:
+      description: Request or dependency failure.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+  schemas:
+    UserResponse:
+      type: object
+      required: [data, request_id]
+      properties:
+        request_id:
+          type: string
+        data:
+          type: object
+          required: [id, email, display_name, role]
+          properties:
+            id:
+              type: string
+              format: uuid
+            email:
+              type: string
+              format: email
+            display_name:
+              type: string
+            role:
+              type: string
+              enum: [admin, operator, viewer]
+    ErrorResponse:
+      type: object
+      required: [error, request_id]
+      properties:
+        request_id:
+          type: string
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+    HostName:
+      type: object
+      additionalProperties: false
+      required: [display_name]
+      properties:
+        display_name:
+          type: string
+          description: Maximum 100 UTF-8 bytes.
+          minLength: 1
+    Host:
+      type: object
+      required: [id, display_name, hostname, os, architecture, agent_version, agent_health, registered_at, last_seen_at, status]
+      properties:
+        id: {type: string, format: uuid}
+        display_name: {type: string}
+        hostname: {type: [string, 'null']}
+        os: {type: [string, 'null']}
+        architecture: {type: [string, 'null']}
+        agent_version: {type: [string, 'null']}
+        agent_health: {enum: [ok, null]}
+        registered_at: {type: string, format: date-time}
+        last_seen_at: {type: [string, 'null'], format: date-time}
+        status: {enum: [pending, online, offline, expired, revoked]}
+    HostPage:
+      type: object
+      required: [items, next_offset]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Host'
+        next_offset: {type: [integer, 'null']}
+    Enrollment:
+      type: object
+      required: [host_id, token, expires_at]
+      properties:
+        host_id: {type: string, format: uuid}
+        token: {type: string, description: Returned only when issued.}
+        expires_at: {type: string, format: date-time}
+    AgentMetadata:
+      type: object
+      additionalProperties: false
+      required: [schema_version, health, hostname, os, architecture, agent_version]
+      properties:
+        schema_version: {const: 1}
+        health: {const: ok}
+        hostname: {type: string, minLength: 1, maxLength: 253}
+        os: {type: string, minLength: 1, maxLength: 64}
+        architecture: {type: string, minLength: 1, maxLength: 64}
+        agent_version: {type: string, minLength: 1, maxLength: 100}
+    AgentIdentity:
+      type: object
+      required: [host_id, agent_id, credential, expires_at]
+      properties:
+        host_id: {type: string, format: uuid}
+        agent_id: {type: string, format: uuid}
+        credential: {type: string, description: Returned once to the enrolling agent over HTTPS.}
+        expires_at: {type: string, format: date-time}
+    AuditPage:
+      type: object
+      required: [items, next_offset]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, host_id, actor_user_id, event_type, outcome, created_at]
+            properties:
+              id: {type: string, format: uuid}
+              host_id: {type: string, format: uuid}
+              actor_user_id: {type: [string, 'null'], format: uuid}
+              event_type: {type: string}
+              outcome: {type: string}
+              created_at: {type: string, format: date-time}
+        next_offset: {type: [integer, 'null']}

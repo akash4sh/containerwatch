@@ -1,0 +1,73 @@
+x-backend: &backend
+  image: containerwatch-backend:local
+  build: ./backend
+  environment: &database
+    DATABASE_URL: postgresql://containerwatch@db:5432/containerwatch?sslmode=disable
+    PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the shell or .env}
+  cap_drop: [ALL]
+  read_only: true
+  security_opt: [no-new-privileges:true]
+
+services:
+  db:
+    image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    environment:
+      POSTGRES_USER: containerwatch
+      POSTGRES_DB: containerwatch
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the shell or .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, containerwatch, -d, containerwatch]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  migrate:
+    <<: *backend
+    command: [migrate]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  bootstrap:
+    <<: *backend
+    profiles: [setup]
+    command: [bootstrap-admin]
+    environment:
+      <<: *database
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+
+  web:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:${CONTAINERWATCH_PORT:-5173}:8081"
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: [CMD, wget, -qO, /dev/null, http://127.0.0.1:8081/readyz]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  api:
+    <<: *backend
+    # Share the proxy's loopback so development HTTP keeps the backend's loopback restriction.
+    network_mode: service:web
+    environment:
+      <<: *database
+      APP_ENV: development
+      APP_BASE_URL: http://localhost:${CONTAINERWATCH_PORT:-5173}
+      HTTP_ADDR: 127.0.0.1:8080
+      AGENT_HEARTBEAT_TIMEOUT: ${AGENT_HEARTBEAT_TIMEOUT:-120s}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      web:
+        condition: service_started
+
+volumes:
+  postgres-data:
