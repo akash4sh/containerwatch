@@ -248,8 +248,9 @@ func (s *Store) Heartbeat(ctx context.Context, credential string, metadata Metad
 }
 
 const hostFields = `h.id, h.display_name, h.hostname, h.os, h.architecture, h.agent_version,
-	h.agent_health, h.registered_at, h.last_seen_at,
-	CASE WHEN c.id IS NOT NULL AND c.expires_at > now() THEN
+	h.agent_health, h.registered_at, h.last_seen_at, ` + hostStatus
+
+const hostStatus = `CASE WHEN c.id IS NOT NULL AND c.expires_at > now() THEN
 		CASE WHEN h.agent_health IS NULL THEN 'pending'
 		     WHEN h.last_seen_at > now() - ($1 * interval '1 second') THEN 'online'
 		     ELSE 'offline' END

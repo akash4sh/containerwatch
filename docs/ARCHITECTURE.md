@@ -67,3 +67,7 @@ transaction. A Docker outage preserves its previous inventory as stale.
 The backend publishes SSE invalidations after writes, and the browser
 refreshes its current views. Periodic refresh covers missed events and
 time-based offline transitions.
+
+Historical monitoring uses indexed PostgreSQL tiers for raw samples and
+rollups alongside current inventory. See [Historical monitoring](HISTORY.md)
+for retention, query bounds, and dashboard aggregation.

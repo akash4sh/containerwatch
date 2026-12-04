@@ -562,6 +562,95 @@ paths:
               schema: {type: string}
         '401': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/hosts/{hostID}/metrics:
+    get:
+      operationId: hostMetricsHistory
+      summary: Read historical host resource samples.
+      security:
+        - session: []
+        - developmentSession: []
+      parameters:
+        - name: hostID
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - $ref: '#/components/parameters/HistoryFrom'
+        - $ref: '#/components/parameters/HistoryTo'
+        - $ref: '#/components/parameters/HistoryInterval'
+        - $ref: '#/components/parameters/HistoryMetric'
+      responses:
+        '200':
+          description: UTC bucket averages with at most 600 points.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id]
+                properties:
+                  data: {$ref: '#/components/schemas/HistoricalSeries'}
+                  request_id: {type: string}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /api/v1/containers/{containerID}/metrics:
+    get:
+      operationId: containerMetricsHistory
+      summary: Read historical container resource samples.
+      security:
+        - session: []
+        - developmentSession: []
+      parameters:
+        - name: containerID
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - $ref: '#/components/parameters/HistoryFrom'
+        - $ref: '#/components/parameters/HistoryTo'
+        - $ref: '#/components/parameters/HistoryInterval'
+        - $ref: '#/components/parameters/HistoryMetric'
+      responses:
+        '200':
+          description: UTC bucket averages with at most 600 points.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id]
+                properties:
+                  data: {$ref: '#/components/schemas/HistoricalSeries'}
+                  request_id: {type: string}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /api/v1/overview:
+    get:
+      operationId: getInfrastructureOverview
+      summary: Read infrastructure counts, data coverage, and capacity-weighted utilization.
+      security:
+        - session: []
+        - developmentSession: []
+      parameters:
+        - name: host_id
+          in: query
+          description: Scope counts and resource summaries to this host.
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Current infrastructure overview.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id]
+                properties:
+                  data: {$ref: '#/components/schemas/InfrastructureOverview'}
+                  request_id: {type: string}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
 components:
   securitySchemes:
     enrollmentToken:
@@ -582,6 +671,32 @@ components:
       name: containerwatch_session
       description: Loopback HTTP development only.
   parameters:
+    HistoryFrom:
+      name: from
+      in: query
+      description: Inclusive RFC3339 start. Supply with to. Defaults to an hour before the request.
+      schema: {type: string, format: date-time}
+    HistoryTo:
+      name: to
+      in: query
+      description: Exclusive RFC3339 end. Supply with from. Maximum window is 180 days.
+      schema: {type: string, format: date-time}
+    HistoryInterval:
+      name: interval
+      in: query
+      schema: {type: string, enum: [auto, 15s, 30s, 1m, 5m, 15m, 30m, 1h, 2h, 6h, 24h], default: auto}
+    HistoryMetric:
+      name: metric
+      in: query
+      style: form
+      explode: true
+      description: Repeat for each metric. Filesystem selectors use filesystem_percent:<mount>.
+      schema:
+        type: array
+        minItems: 1
+        maxItems: 12
+        uniqueItems: true
+        items: {type: string}
     HostID:
       name: hostID
       in: path
@@ -876,3 +991,67 @@ components:
             host_name: {type: string}
             collected_at: {type: string, format: date-time}
             stale: {type: boolean}
+    HistoricalSeries:
+      type: object
+      required: [from, to, interval_seconds, source_resolution_seconds, metrics, points]
+      properties:
+        from: {type: string, format: date-time}
+        to: {type: string, format: date-time}
+        interval_seconds: {type: integer}
+        source_resolution_seconds: {type: integer, enum: [0, 300, 3600]}
+        metrics: {type: array, items: {type: string}}
+        points:
+          type: array
+          maxItems: 600
+          items:
+            type: object
+            required: [time, values]
+            properties:
+              time: {type: string, format: date-time}
+              values:
+                type: object
+                additionalProperties: {type: [number, 'null']}
+    InfrastructureOverview:
+      type: object
+      properties:
+        total_hosts: {type: integer}
+        online_hosts: {type: integer}
+        offline_hosts: {type: integer}
+        other_hosts: {type: integer}
+        inventory_hosts: {type: integer}
+        stale_inventories: {type: integer}
+        partial_inventories: {type: integer}
+        total_containers: {type: [integer, 'null']}
+        running_containers: {type: [integer, 'null']}
+        stopped_containers: {type: [integer, 'null']}
+        unhealthy_containers: {type: [integer, 'null']}
+        other_containers: {type: [integer, 'null']}
+        cpu_percent: {type: [number, 'null']}
+        memory_percent: {type: [number, 'null']}
+        cpu_hosts: {type: integer}
+        memory_hosts: {type: integer}
+        collected_at: {type: [string, 'null'], format: date-time}
+        host_resources:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            properties:
+              id: {type: string, format: uuid}
+              name: {type: string}
+              status: {type: string}
+              cpu_percent: {type: [number, 'null']}
+              memory_percent: {type: [number, 'null']}
+        activity:
+          type: [array, 'null']
+          maxItems: 5
+          description: Recent audit events, available to administrators.
+          items:
+            type: object
+            properties:
+              id: {type: string, format: uuid}
+              host_id: {type: string, format: uuid}
+              actor_user_id: {type: [string, 'null'], format: uuid}
+              event_type: {type: string}
+              outcome: {type: string}
+              created_at: {type: string, format: date-time}

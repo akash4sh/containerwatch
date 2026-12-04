@@ -8,7 +8,7 @@ for storage. The central deployment will use Docker Compose.
 **Current status:** Administrators can enroll a Linux agent over HTTPS, manage
 host access, and review enrollment audit events. The dashboard displays host
 metadata, heartbeat status, Docker inventory, and current host and container
-resources. Historical charts are upcoming.
+resources. Historical charts and a live infrastructure overview are available.
 
 ## Repository layout
 
@@ -61,3 +61,6 @@ format Go files with `gofmt`.
 Read the [product specification](ContainerWatch_Codex_Specification.md),
 [architecture](docs/ARCHITECTURE.md), and
 [implementation plan](docs/IMPLEMENTATION_PLAN.md) before contributing.
+
+See [Historical monitoring](docs/HISTORY.md) for chart ranges, retention,
+and dashboard aggregation rules.

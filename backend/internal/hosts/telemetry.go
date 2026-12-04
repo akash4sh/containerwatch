@@ -6,11 +6,10 @@ import (
 	"errors"
 	"time"
 
+	"github.com/akash4sh/containerwatch/backend/internal/history"
 	"github.com/akash4sh/containerwatch/backend/internal/telemetry"
 	"github.com/jackc/pgx/v5"
 )
-
-var ErrOldSample = errors.New("telemetry is older than the current sample")
 
 func (s *Store) CheckTelemetryCredential(ctx context.Context, credential string) error {
 	hash := digest(credential, "cwa_")
@@ -58,11 +57,8 @@ func (s *Store) SaveTelemetry(ctx context.Context, credential string, sample tel
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
-			return ErrOldSample
-		}
-		if sample.Docker != "available" {
-			return nil
+		if tag.RowsAffected() == 0 || sample.Docker != "available" {
+			return history.Record(ctx, tx, hostID, sample)
 		}
 		// Keep present IDs stable while replacing the current inventory atomically.
 		items := sample.Containers
@@ -81,7 +77,10 @@ func (s *Store) SaveTelemetry(ctx context.Context, credential string, sample tel
 		}
 		_, err = tx.Exec(ctx, `DELETE FROM containers WHERE host_id = $1 AND NOT EXISTS
 			(SELECT FROM jsonb_array_elements($2::jsonb) AS item WHERE item->>'docker_id' = containers.docker_id)`, hostID, document)
-		return err
+		if err != nil {
+			return err
+		}
+		return history.Record(ctx, tx, hostID, sample)
 	})
 }
 

@@ -38,3 +38,24 @@ checks schema version, sample age, size, and values before saving current
 state. A newer snapshot replaces the latest sample atomically. SSE
 notifications carry no inventory or credentials. Clients also refresh
 periodically for heartbeat expiry and missed events.
+
+## Historical monitoring and overview
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /api/v1/hosts/{hostID}/metrics` | Historical host resource data |
+| `GET /api/v1/containers/{containerID}/metrics` | Historical container resource data |
+| `GET /api/v1/overview` | Current infrastructure totals, coverage, and weighted resources |
+
+These endpoints use the existing administrator, operator, and viewer
+session permissions. The overview exposes audit events only to
+administrators. Use `host_id` to restrict overview counts and resource
+summaries to one host.
+
+History defaults to the last hour with automatic resolution. Supply
+`from` and `to` together to select a custom RFC3339 window. Repeat the
+`metric` parameter for each requested metric. A filesystem series uses
+`filesystem_percent:<mount>`. Series return bucket timestamps, selected
+values, and the actual display and source resolution. Missing values are
+null. See the [history guide](HISTORY.md) for supported intervals and
+retention behavior.

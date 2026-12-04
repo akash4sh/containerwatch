@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	"github.com/akash4sh/containerwatch/backend/internal/auth"
 	"github.com/akash4sh/containerwatch/backend/internal/config"
 	"github.com/akash4sh/containerwatch/backend/internal/database"
+	"github.com/akash4sh/containerwatch/backend/internal/history"
 	"github.com/akash4sh/containerwatch/backend/internal/hosts"
 	"github.com/akash4sh/containerwatch/backend/internal/telemetry"
 	"github.com/akash4sh/containerwatch/backend/migrations"
@@ -188,6 +190,84 @@ func TestIntegrationHosts(t *testing.T) {
 	items = list()
 	if len(items) != 1 || !items[0].Stale {
 		t.Fatal("Docker outage did not preserve and mark inventory stale")
+	}
+
+	firstSample := sample
+	firstSample.CollectedAt = time.Now().UTC().Truncate(15 * time.Second).Add(-14 * time.Second)
+	zero, fifty := float64(0), float64(50)
+	capacity, free := uint64(1000), uint64(250)
+	firstSample.Host.CPU, firstSample.Host.Memory, firstSample.Host.Available = &zero, &capacity, &free
+	expect(request("POST", telemetryPath, identity.Credential, firstSample, nil), 204)
+	secondSample := firstSample
+	secondSample.CollectedAt = firstSample.CollectedAt.Add(3 * time.Second)
+	secondSample.Host.CPU = &fifty
+	expect(request("POST", telemetryPath, identity.Credential, secondSample, nil), 204)
+	expect(request("POST", telemetryPath, identity.Credential, secondSample, nil), 204)
+	rangeQuery := url.Values{
+		"from":     {firstSample.CollectedAt.Truncate(15 * time.Second).Format(time.RFC3339)},
+		"to":       {firstSample.CollectedAt.Truncate(15 * time.Second).Add(15 * time.Second).Format(time.RFC3339)},
+		"metric":   {"cpu_percent", "load_15", "memory_percent"},
+		"interval": {"15s"},
+	}
+	metricsPath := path + "/metrics?" + rangeQuery.Encode()
+	expect(request("GET", metricsPath, "", nil, nil), 401)
+	var chart struct{ Data history.Series }
+	must(t, json.Unmarshal(expect(request("GET", metricsPath, "", nil, viewer), 200), &chart))
+	if len(chart.Data.Points) != 1 {
+		t.Fatalf("expected one historical bucket, got %d", len(chart.Data.Points))
+	}
+	vals := chart.Data.Points[0].Values
+	if vals["cpu_percent"] == nil || *vals["cpu_percent"] != 25 || vals["load_15"] != nil ||
+		vals["memory_percent"] == nil || *vals["memory_percent"] != 75 {
+		t.Fatal("duplicate, valid zero, or missing samples were aggregated incorrectly")
+	}
+	expect(request("GET", path+"/metrics?interval=5s", "", nil, viewer), 400)
+	expect(request("GET", path+"/metrics?from=bad", "", nil, viewer), 400)
+	expect(request("GET", path+"/metrics?metric=unknown", "", nil, viewer), 400)
+	var rollupCount int
+	must(t, pool.QueryRow(ctx, `SELECT sum((metrics->'cpu_percent'->>1)::int) FROM metric_history
+		WHERE subject_id = $1 AND resolution = 300`, token.HostID).Scan(&rollupCount))
+	if rollupCount != 2 {
+		t.Fatal("rollup counted a duplicate or dropped a late sample")
+	}
+
+	sample.CollectedAt = sample.CollectedAt.Add(time.Second)
+	sample.Host.CPU, sample.Host.Memory, sample.Host.Available = &fifty, &capacity, &free
+	expect(request("POST", telemetryPath, identity.Credential, sample, nil), 204)
+	secondHost := create()
+	var secondIdentity struct{ Data hosts.Identity }
+	must(t, json.Unmarshal(expect(request("POST", enrollPath, secondHost.Token, metadata, nil), 201), &secondIdentity))
+	expect(request("POST", heartbeat, secondIdentity.Data.Credential, metadata, nil), 204)
+	secondCapacity, secondFree := uint64(3000), uint64(2250)
+	secondSample.Host = telemetry.Host{Cores: 6, CPU: &zero, Memory: &secondCapacity, Available: &secondFree}
+	expect(request("POST", telemetryPath, secondIdentity.Data.Credential, secondSample, nil), 204)
+	var overview struct{ Data hosts.Overview }
+	expect(request("GET", "/api/v1/overview", "", nil, nil), 401)
+	must(t, json.Unmarshal(expect(request("GET", "/api/v1/overview", "", nil, viewer), 200), &overview))
+	if o := overview.Data; o.TotalHosts != 2 || o.OnlineHosts != 2 || o.TotalContainers == nil || *o.TotalContainers != 1 ||
+		o.StaleInventories != 1 || o.CPU == nil || *o.CPU != 12.5 || o.Memory == nil || *o.Memory != 37.5 {
+		t.Fatalf("incorrect weighted overview or inventory coverage: %+v", o)
+	}
+	_, err = pool.Exec(ctx, "UPDATE hosts SET last_seen_at = now() - interval '16 seconds' WHERE id = $1", secondHost.HostID)
+	must(t, err)
+	must(t, json.Unmarshal(expect(request("GET", "/api/v1/overview", "", nil, operator), 200), &overview))
+	if o := overview.Data; o.OfflineHosts != 1 || o.CPU == nil || *o.CPU != 50 || o.Memory == nil || *o.Memory != 75 {
+		t.Fatal("overview included offline resource samples")
+	}
+	if body := expect(request("GET", "/api/v1/overview", "", nil, viewer), 200); !bytes.Contains(body, []byte(`"activity":null`)) {
+		t.Fatal("viewer received admin audit activity")
+	}
+	expect(request("GET", containerPath+"/"+items[0].ID+"/metrics", "", nil, operator), 200)
+
+	_, err = pool.Exec(ctx, `INSERT INTO metric_history(host_id, subject_id, kind, resolution, bucket, latest_at, metrics)
+		SELECT $1, $1, 'host', resolution, now()-interval '8 days', now()-interval '8 days', '{"cpu_percent":[50,1]}'::jsonb
+		FROM (VALUES (0), (300), (3600)) tiers(resolution)`, token.HostID)
+	must(t, err)
+	must(t, history.DefaultRetention().Prune(ctx, pool, time.Now()))
+	var retained int
+	must(t, pool.QueryRow(ctx, "SELECT count(*) FROM metric_history WHERE subject_id=$1 AND bucket < now()-interval '7 days'", token.HostID).Scan(&retained))
+	if retained != 2 {
+		t.Fatal("retention did not expire only the raw sample")
 	}
 
 	var lastSeen, unchanged time.Time

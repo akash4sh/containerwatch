@@ -16,9 +16,11 @@ import (
 	"github.com/akash4sh/containerwatch/backend/internal/auth"
 	"github.com/akash4sh/containerwatch/backend/internal/config"
 	"github.com/akash4sh/containerwatch/backend/internal/database"
+	"github.com/akash4sh/containerwatch/backend/internal/history"
 	"github.com/akash4sh/containerwatch/backend/internal/hosts"
 	"github.com/akash4sh/containerwatch/backend/migrations"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func main() {
@@ -107,6 +109,8 @@ func serve(ctx context.Context, logger *slog.Logger, level *slog.LevelVar, stdlo
 	store := auth.New(pool, cfg.SessionTTL)
 	cleanupCtx, stopCleanup := context.WithCancel(ctx)
 	cleanupDone := make(chan struct{})
+	historyDone := make(chan struct{})
+	go func() { defer close(historyDone); cleanHistory(cleanupCtx, pool, cfg.HistoryRetention, logger) }()
 	go func() {
 		defer close(cleanupDone)
 		cleanSessions(cleanupCtx, store, logger)
@@ -114,6 +118,7 @@ func serve(ctx context.Context, logger *slog.Logger, level *slog.LevelVar, stdlo
 	defer func() {
 		stopCleanup()
 		<-cleanupDone
+		<-historyDone
 	}()
 
 	server := &http.Server{
@@ -163,6 +168,24 @@ func cleanSessions(ctx context.Context, store *auth.Store, logger *slog.Logger) 
 		case <-ticker.C:
 		case <-ctx.Done():
 			return
+		}
+	}
+}
+
+func cleanHistory(ctx context.Context, pool *pgxpool.Pool, retention history.Retention, logger *slog.Logger) {
+	ticker := time.NewTicker(time.Minute)
+	defer ticker.Stop()
+	for {
+		work, cancel := context.WithTimeout(ctx, 10*time.Second)
+		err := retention.Prune(work, pool, time.Now())
+		cancel()
+		if err != nil && ctx.Err() == nil {
+			logger.WarnContext(ctx, "metric retention cleanup failed", "error_type", fmt.Sprintf("%T", err))
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
 		}
 	}
 }

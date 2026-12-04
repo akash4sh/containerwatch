@@ -1,5 +1,5 @@
 import { Box } from 'lucide-react';
-import { useCallback } from 'react';
+import { lazy, Suspense, useCallback } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { EmptyState, Notice } from '../../components/ui';
@@ -8,6 +8,7 @@ import { useResource } from '../hosts/useResource';
 import { telemetryApi } from './api';
 
 const unavailable = 'Unavailable';
+const History = lazy(() => import('../history/History'));
 
 function bytes(value: number | null | undefined, unit = '') {
   if (value == null) return unavailable;
@@ -159,6 +160,13 @@ export function HostTelemetry({ hostID }: { hostID: string }) {
       >
         View containers on this host
       </Link>
+      <Suspense fallback={<Notice>Loading history…</Notice>}>
+        <History
+          kind="host"
+          id={hostID}
+          mounts={m.filesystems?.map((fs) => fs.mount)}
+        />
+      </Suspense>
     </section>
   );
 }
@@ -404,6 +412,9 @@ export function ContainerDetail() {
           ],
         ]}
       />
+      <Suspense fallback={<Notice>Loading history…</Notice>}>
+        <History kind="container" id={containerID} />
+      </Suspense>
       <h2 className="font-semibold">Configuration</h2>
       <Fields
         rows={[

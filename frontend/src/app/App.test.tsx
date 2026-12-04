@@ -75,15 +75,49 @@ test('authenticated overview renders unavailable data and logs out through the A
   const fetchApi = vi
     .fn<typeof fetch>()
     .mockResolvedValueOnce(account('admin'))
+    .mockResolvedValueOnce(
+      Response.json({
+        data: {
+          total_hosts: 2,
+          online_hosts: 1,
+          offline_hosts: 1,
+          other_hosts: 0,
+          inventory_hosts: 1,
+          stale_inventories: 1,
+          partial_inventories: 0,
+          total_containers: 0,
+          running_containers: 0,
+          stopped_containers: 0,
+          unhealthy_containers: 0,
+          other_containers: 0,
+          cpu_percent: 0,
+          memory_percent: 37.5,
+          cpu_hosts: 1,
+          memory_hosts: 1,
+          collected_at: null,
+          host_resources: [],
+          activity: [],
+        },
+      }),
+    )
     .mockResolvedValueOnce(new Response(null, { status: 204 }));
   vi.stubGlobal('fetch', fetchApi);
   const user = userEvent.setup();
   start('/overview');
 
   await screen.findByRole('heading', { name: 'Overview' });
-  expect(screen.getByText('Overview totals unavailable')).toBeVisible();
-  expect(screen.getByText('Total Hosts')).toBeVisible();
-  expect(screen.getByRole('heading', { name: 'Host status' })).toBeVisible();
+  await screen.findByText('37.5%');
+  expect(screen.getByText('Total Hosts').parentElement).toHaveTextContent('2');
+  expect(screen.getByText('Total Containers').parentElement).toHaveTextContent(
+    '0',
+  );
+  expect(screen.getByText('Active Alerts').parentElement).toHaveTextContent(
+    'Unavailable',
+  );
+  expect(screen.getByText(/1 stale and 0 partial inventories/)).toBeVisible();
+  expect(
+    screen.getByRole('heading', { name: 'Host availability' }),
+  ).toBeVisible();
   const navigation = screen.getByRole('navigation', {
     name: 'Main navigation',
   });
@@ -137,6 +171,7 @@ test('an expired session is detected when returning to the tab', async () => {
     vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(account('viewer'))
+      .mockResolvedValueOnce(Response.json({}, { status: 500 }))
       .mockResolvedValueOnce(unauthorized()),
   );
   start('/overview');

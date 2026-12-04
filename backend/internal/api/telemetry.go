@@ -26,11 +26,6 @@ func (a *API) ingestTelemetry(w http.ResponseWriter, r *http.Request) error {
 		return problem(http.StatusBadRequest, "invalid_telemetry", err.Error())
 	}
 	err := a.hosts.SaveTelemetry(r.Context(), credential, sample)
-	if errors.Is(err, hosts.ErrOldSample) {
-		// Retry and out-of-order delivery are safe no-ops.
-		w.WriteHeader(http.StatusNoContent)
-		return nil
-	}
 	if err != nil {
 		return hostError(err)
 	}

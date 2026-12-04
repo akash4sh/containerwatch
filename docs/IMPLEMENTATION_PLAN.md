@@ -134,14 +134,27 @@ partial inventory beyond that limit.
 
 ## Milestone 5 — Historical monitoring
 
-- [ ] Metric persistence.
-- [ ] Time-series query endpoints.
-- [ ] Retention and aggregation job.
-- [ ] Host and container charts.
-- [ ] Time range filters.
+- [x] Metric persistence.
+- [x] Time-series query endpoints.
+- [x] Configurable retention and incremental rollups.
+- [x] Host and container charts.
+- [x] Time range filters.
+- [x] Live infrastructure overview with real counts and weighted resource totals.
 
 **Acceptance:** Charts show persisted samples across page reloads and
 respect retention/query limits.
+
+**Verification.** Repository checks, Go formatting and vet, agent race
+tests, backend unit and race-enabled integration tests, and 13 frontend
+tests and the production build passed. Clean PostgreSQL 17.12 migration
+and integration tests covered duplicates, delayed samples, missing
+readings, retention, permissions, and stale and weighted overview data.
+The HTTPS Compose test used a real agent and CPU-limited Docker workload.
+All six historical ranges returned real samples for both resource types,
+the overview matched Docker inventory, and Chrome rendered the charts and
+received SSE updates. A 15-minute query over a fixture with 96,060 seeded
+rows used the history primary-key index and returned 60 buckets in
+0.192 ms of PostgreSQL execution time.
 
 ## Milestone 6 — Logs and safe container actions
 

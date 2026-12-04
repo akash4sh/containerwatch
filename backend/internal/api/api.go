@@ -56,6 +56,7 @@ func New(store *auth.Store, hostStore *hosts.Store, cfg config.Config, log *slog
 			Get("/me", a.endpoint(a.me))
 	})
 	a.hostRoutes(r)
+	a.historyRoutes(r)
 	return r
 }
 

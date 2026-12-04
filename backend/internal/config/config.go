@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"github.com/akash4sh/containerwatch/backend/internal/history"
 	"log/slog"
 	"net"
 	"net/url"
@@ -19,6 +20,7 @@ type Config struct {
 	LogLevel         slog.Level
 	SessionTTL       time.Duration
 	HeartbeatTimeout time.Duration
+	HistoryRetention history.Retention
 }
 
 func DatabaseURL() (string, error) {
@@ -69,6 +71,10 @@ func Load() (Config, error) {
 	c.HeartbeatTimeout, err = time.ParseDuration(env("AGENT_HEARTBEAT_TIMEOUT", "120s"))
 	if err != nil || c.HeartbeatTimeout < 15*time.Second || c.HeartbeatTimeout > time.Hour {
 		return Config{}, fmt.Errorf("AGENT_HEARTBEAT_TIMEOUT must be between 15s and 1h")
+	}
+	c.HistoryRetention, err = history.LoadRetention()
+	if err != nil {
+		return Config{}, err
 	}
 	return c, nil
 }
