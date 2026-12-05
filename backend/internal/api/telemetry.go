@@ -86,6 +86,9 @@ func (a *API) containerDetail(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	success(w, r, item)
+	success(w, r, struct {
+		hosts.ContainerView
+		ActionsEnabled bool `json:"actions_enabled"`
+	}{item, a.config.ContainerActionsEnabled})
 	return nil
 }

@@ -503,3 +503,75 @@ button:disabled {
 .host-form select {
   @apply min-h-11 rounded-lg border border-border bg-canvas px-3 text-ink;
 }
+
+.operation-panel {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1rem;
+}
+
+.operation-dialog {
+  margin: auto;
+  width: min(28rem, calc(100% - 2rem));
+  border: 1px solid currentColor;
+  border-radius: 0.75rem;
+  color: inherit;
+  background: var(--color-panel);
+  padding: 1.25rem;
+}
+
+.operation-dialog > * + * {
+  margin-top: 0.65rem;
+}
+
+.operation-dialog::backdrop {
+  background: rgb(2 6 23 / 55%);
+}
+
+.log-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0.75rem;
+}
+
+.log-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.log-viewport {
+  max-height: 24rem;
+  min-height: 7rem;
+  overflow: auto;
+  border: 1px solid #334155;
+  border-radius: 0.55rem;
+  padding: 0.8rem;
+  background: #0f172a;
+  color: #e2e8f0;
+  font:
+    0.78rem/1.55 ui-monospace,
+    monospace;
+  scrollbar-color: #64748b #0f172a;
+}
+
+.log-viewport .muted,
+.log-line time {
+  color: #b4c2d4;
+}
+
+.log-line {
+  display: grid;
+  grid-template-columns: minmax(13rem, auto) 4.4rem minmax(12rem, 1fr);
+  gap: 0.55rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.log-line .stdout {
+  color: #a7f3d0;
+}
+
+.log-line .stderr {
+  color: #fda4af;
+}

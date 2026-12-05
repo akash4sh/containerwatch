@@ -24,7 +24,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-export function createApiClient(base = '/api/v1') {
+function createTransport(base: string) {
   const origin = window.location.origin;
   const url = new URL(base, origin);
   if (
@@ -38,18 +38,17 @@ export function createApiClient(base = '/api/v1') {
   }
   const prefix = url.pathname.replace(/\/+$/, '');
 
-  return async function request<T>(
+  return async function request(
     path: string,
-    decode: (value: unknown) => T,
     { method = 'GET', body, signal }: ApiOptions = {},
-  ): Promise<T> {
-    const headers = new Headers({ Accept: 'application/json' });
+    accept = 'application/json',
+  ): Promise<Response> {
+    const headers = new Headers({ Accept: accept });
     if (body !== undefined) {
       headers.set('Content-Type', 'application/json');
     }
-    let response: Response;
     try {
-      response = await fetch(url.origin + prefix + path, {
+      return await fetch(url.origin + prefix + path, {
         method,
         headers,
         credentials: 'include',
@@ -65,37 +64,52 @@ export function createApiClient(base = '/api/v1') {
         'network_error',
       );
     }
+  };
+}
+
+async function readEnvelope(response: Response, signal?: AbortSignal) {
+  let envelope: unknown;
+  try {
+    envelope = await response.json();
+  } catch (error) {
+    if (signal?.aborted) throw error;
+  }
+  const payload = isObject(envelope) ? envelope : {};
+  const requestId =
+    typeof payload.request_id === 'string'
+      ? payload.request_id
+      : (response.headers.get('X-Request-ID') ?? undefined);
+
+  if (!response.ok) {
+    const problem = isObject(payload.error) ? payload.error : {};
+    const code = typeof problem.code === 'string' ? problem.code : 'http_error';
+    const operationErrors = [
+      'outcome_uncertain',
+      'agent_unavailable',
+      'docker_error',
+    ];
+    const message =
+      response.status >= 500 && !operationErrors.includes(code)
+        ? 'The ContainerWatch API is temporarily unavailable.'
+        : typeof problem.message === 'string'
+          ? problem.message
+          : 'The ContainerWatch API rejected the request.';
+    throw new ApiError(message, response.status, code, requestId);
+  }
+  return { payload, requestId };
+}
+
+export function createApiClient(base = '/api/v1') {
+  const transport = createTransport(base);
+  return async function request<T>(
+    path: string,
+    decode: (value: unknown) => T,
+    options: ApiOptions = {},
+  ): Promise<T> {
+    const response = await transport(path, options);
     if (response.status === 204) return decode(undefined);
 
-    let envelope: unknown;
-    try {
-      envelope = await response.json();
-    } catch (error) {
-      if (signal?.aborted) throw error;
-    }
-
-    const payload = isObject(envelope) ? envelope : {};
-    const requestId =
-      typeof payload.request_id === 'string'
-        ? payload.request_id
-        : (response.headers.get('X-Request-ID') ?? undefined);
-
-    if (!response.ok) {
-      const problem = isObject(payload.error) ? payload.error : {};
-      const message =
-        response.status >= 500
-          ? 'The ContainerWatch API is temporarily unavailable.'
-          : typeof problem.message === 'string'
-            ? problem.message
-            : 'The ContainerWatch API rejected the request.';
-      throw new ApiError(
-        message,
-        response.status,
-        typeof problem.code === 'string' ? problem.code : 'http_error',
-        requestId,
-      );
-    }
-
+    const { payload, requestId } = await readEnvelope(response, options.signal);
     try {
       if (!('data' in payload)) throw new Error('Missing response data');
       return decode(payload.data);
@@ -117,4 +131,30 @@ export function describeError(error: unknown): string {
   return error instanceof ApiError
     ? error.message
     : 'Something went wrong. Please try again.';
+}
+
+const streamTransport = createTransport(apiBase);
+
+export async function apiStream(path: string, signal: AbortSignal) {
+  const response = await streamTransport(path, { signal }, 'text/event-stream');
+  if (!response.ok) await readEnvelope(response, signal);
+  if (!response.headers.get('Content-Type')?.startsWith('text/event-stream')) {
+    void response.body?.cancel().catch(() => {});
+    throw new ApiError(
+      'The ContainerWatch API returned an unexpected log response.',
+      response.status,
+      'invalid_response',
+    );
+  }
+  if (
+    !response.headers.get('Content-Type')?.startsWith('text/event-stream') ||
+    !response.body
+  ) {
+    throw new ApiError(
+      'The API returned an invalid log stream.',
+      response.status,
+      'invalid_response',
+    );
+  }
+  return response.body;
 }

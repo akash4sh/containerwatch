@@ -39,6 +39,8 @@ services:
     environment:
       <<: *agent-environment
       CW_AGENT_HEARTBEAT_INTERVAL: ${CW_AGENT_HEARTBEAT_INTERVAL:-30s}
+      CW_AGENT_ACTION_TIMEOUT: ${CW_AGENT_ACTION_TIMEOUT:-35s}
+      CW_AGENT_LOG_READ_BYTES: ${CW_AGENT_LOG_READ_BYTES:-524288}
       CW_AGENT_TELEMETRY_INTERVAL: ${CW_AGENT_TELEMETRY_INTERVAL:-15s}
     volumes:
       - agent-state:/var/lib/containerwatch-agent

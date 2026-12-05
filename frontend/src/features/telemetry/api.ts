@@ -46,6 +46,7 @@ export type Container = {
   stats: Stats | null;
   collected_at: string;
   stale: boolean;
+  actions_enabled?: boolean;
 };
 
 export type HostSample = {

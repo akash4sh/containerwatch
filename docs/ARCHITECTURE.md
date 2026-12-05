@@ -71,3 +71,16 @@ time-based offline transitions.
 Historical monitoring uses indexed PostgreSQL tiers for raw samples and
 rollups alongside current inventory. See [Historical monitoring](HISTORY.md)
 for retention, query bounds, and dashboard aggregation.
+
+## Container operations
+
+The central API resolves each requested container against the registered
+host and queues work for the active agent credential. Agents claim
+allowlisted actions or bounded log requests over their existing outbound
+HTTPS connection. The API streams log batches to the browser using
+dedicated SSE requests. Lifecycle audit events are appended to PostgreSQL
+before dispatch and after the terminal result. Infrastructure SSE continues
+to signal inventory changes independently.
+
+See [container operations](CONTAINER_OPERATIONS.md) for dispatch limits
+and the behavior on disconnect or restart.

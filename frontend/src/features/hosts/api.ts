@@ -20,6 +20,9 @@ export type AuditEvent = {
   host_id: string;
   actor_user_id: string | null;
   event_type: string;
+  container_id?: string;
+  request_id?: string;
+  reason?: string;
   outcome: string;
   created_at: string;
 };
@@ -78,6 +81,10 @@ function auditEvent(value: unknown): AuditEvent {
   }
   if (item.actor_user_id !== null && typeof item.actor_user_id !== 'string')
     throw new Error('Invalid audit actor');
+  for (const key of ['container_id', 'request_id', 'reason']) {
+    if (item[key] !== undefined && typeof item[key] !== 'string')
+      throw new Error('Invalid audit detail');
+  }
   return item as AuditEvent;
 }
 

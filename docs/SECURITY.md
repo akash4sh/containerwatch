@@ -1,9 +1,9 @@
 # Agent enrollment security
 
 Administrators can register a host, rename it, and revoke or rotate its
-agent access. Operators and viewers can read host metadata. Browser
-mutations require an authenticated session, the administrator role,
-and a matching origin. Only administrators can read the audit trail.
+agent access. Operators and viewers can read host metadata. Host and
+credential mutations require an authenticated administrator session and
+a matching origin. Only administrators can read the audit trail.
 
 Agent requests use bearer authorization over verified HTTPS. A host-bound
 token has 256 random bits and expires after 15 minutes. Enrollment consumes
@@ -35,5 +35,20 @@ An attacker who obtains the token before it is consumed can enroll the
 host. An attacker who copies the credential can impersonate that host
 until its access is revoked or expires. Protect the state directory and
 rotate immediately if either secret is disclosed. Host metadata remains
-agent-reported. The Docker socket can confer root-equivalent control in
-later milestones. Agent enrollment requires no socket access.
+agent-reported. The Docker socket can confer root-equivalent control.
+Agent enrollment requires no socket access.
+
+## Container operation security
+
+Only administrator and operator sessions can start, stop, restart, pause,
+or unpause a container. The API requires explicit installation opt-in,
+a matching request Origin, and matching host/container inventory. Job
+claims and results use the enrolled host's current agent credential.
+Administrators can review correlated request and outcome audit events.
+
+Read-only users can view Docker logs. Logs may contain secrets from the
+monitored application and should be treated as sensitive. ContainerWatch
+redacts recognized agent and enrollment tokens before streaming them.
+Keep application logs free of secrets at source. Restrict the host's Unix
+socket to the trusted agent. See [container operations](CONTAINER_OPERATIONS.md)
+for the full role matrix and failure behavior.

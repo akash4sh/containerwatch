@@ -2,7 +2,6 @@ package config
 
 import (
 	"fmt"
-	"github.com/akash4sh/containerwatch/backend/internal/history"
 	"log/slog"
 	"net"
 	"net/url"
@@ -10,17 +9,22 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/akash4sh/containerwatch/backend/internal/history"
 )
 
 type Config struct {
-	DatabaseURL      string
-	Address          string
-	Origin           string
-	Secure           bool
-	LogLevel         slog.Level
-	SessionTTL       time.Duration
-	HeartbeatTimeout time.Duration
-	HistoryRetention history.Retention
+	DatabaseURL             string
+	Address                 string
+	Origin                  string
+	Secure                  bool
+	LogLevel                slog.Level
+	SessionTTL              time.Duration
+	HeartbeatTimeout        time.Duration
+	HistoryRetention        history.Retention
+	LogMaxTail              int
+	ContainerActionTimeout  time.Duration
+	ContainerActionsEnabled bool
 }
 
 func DatabaseURL() (string, error) {
@@ -71,6 +75,18 @@ func Load() (Config, error) {
 	c.HeartbeatTimeout, err = time.ParseDuration(env("AGENT_HEARTBEAT_TIMEOUT", "120s"))
 	if err != nil || c.HeartbeatTimeout < 15*time.Second || c.HeartbeatTimeout > time.Hour {
 		return Config{}, fmt.Errorf("AGENT_HEARTBEAT_TIMEOUT must be between 15s and 1h")
+	}
+	c.LogMaxTail, err = strconv.Atoi(env("CONTAINER_LOG_MAX_TAIL", "1000"))
+	if err != nil || c.LogMaxTail < 1 || c.LogMaxTail > 2000 {
+		return Config{}, fmt.Errorf("CONTAINER_LOG_MAX_TAIL must be between 1 and 2000")
+	}
+	c.ContainerActionsEnabled, err = strconv.ParseBool(env("CONTAINER_ACTIONS_ENABLED", "false"))
+	if err != nil {
+		return Config{}, fmt.Errorf("CONTAINER_ACTIONS_ENABLED must be a boolean")
+	}
+	c.ContainerActionTimeout, err = time.ParseDuration(env("CONTAINER_ACTION_TIMEOUT", "20s"))
+	if err != nil || c.ContainerActionTimeout < 10*time.Second || c.ContainerActionTimeout > 40*time.Second {
+		return Config{}, fmt.Errorf("CONTAINER_ACTION_TIMEOUT must be between 10s and 40s")
 	}
 	c.HistoryRetention, err = history.LoadRetention()
 	if err != nil {

@@ -99,3 +99,15 @@ watch.example.com {
 Copy the contents of `dist/` into `/srv/containerwatch-frontend` for this
 example. Configure the Go listener on its private container network. Vite's
 preview server is for local verification.
+
+## Container details
+
+The Container Details page reads bounded log excerpts from the same
+origin as the API. Live follow uses a dedicated SSE response and closes
+when paused or when the viewer leaves. Existing infrastructure SSE
+continues to trigger inventory and dashboard refreshes.
+
+The backend exposes lifecycle actions only when centrally enabled.
+Administrator and operator sessions get confirmation controls, and
+viewers can read logs. See the [container operations guide](../docs/CONTAINER_OPERATIONS.md)
+for local verification, limits, and role permissions.

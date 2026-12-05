@@ -144,8 +144,9 @@ where you trust the agent with that privilege. For a systemd service, use a
 drop-in with `SupplementaryGroups=docker` when the socket belongs to that
 group. Restart the service after changing permissions. Access to a rootful
 Docker socket is root-equivalent, even when the socket is mounted read-only.
-The collector uses inventory, inspect, version, and stats requests. Keep the
-Docker daemon on its local Unix socket.
+The agent uses inventory, inspect, version, stats, on-demand logs, and
+the five allowlisted lifecycle requests. Keep the Docker daemon on its
+local Unix socket.
 
 Host CPU is the busy share of Linux CPU tick deltas, excluding idle and
 I/O wait. Memory available uses Linux `MemAvailable`. Filesystems show the
@@ -170,3 +171,26 @@ that CPU, memory, and filesystem data appear. Find the test container in
 **Containers**, then inspect its resource figures after two samples. Stop
 the disposable container and confirm that the same entry changes to
 Exited and its current usage becomes unavailable.
+
+## Logs and lifecycle jobs
+
+The agent claims bounded jobs from the central API using its existing
+credential over outbound HTTPS. Docker log retrieval closes when the
+viewer disconnects or its time or byte limit is reached. Lifecycle
+actions are opt-in on the API, and the agent checks current Docker
+state before each action. After a confirmed action, it schedules an
+immediate inventory refresh.
+
+Set `CW_AGENT_ACTION_TIMEOUT` to cap a Docker action on this host and
+`CW_AGENT_LOG_READ_BYTES` to cap per-request Docker bytes. See the
+[container operations guide](../docs/CONTAINER_OPERATIONS.md) for defaults,
+supported state transitions, and troubleshooting.
+
+To run the opt-in Docker integration test, use a Linux test host with
+`alpine:3.22` cached and access to its Docker Unix socket. The test creates
+one network-isolated fixture and removes it after verification.
+
+```sh
+cd agent
+CW_TEST_DOCKER_SOCKET=/var/run/docker.sock go test -race -count=1 -run '^TestDockerEngineOperations$' ./internal/collect
+```

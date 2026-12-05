@@ -59,3 +59,43 @@ History defaults to the last hour with automatic resolution. Supply
 values, and the actual display and source resolution. Missing values are
 null. See the [history guide](HISTORY.md) for supported intervals and
 retention behavior.
+
+## Container logs and actions
+
+| Method and path | Purpose | Access |
+| --- | --- | --- |
+| `GET /api/v1/containers/{containerID}/logs` | Stream recent or live logs | Administrator, operator, viewer |
+| `POST /api/v1/containers/{containerID}/actions` | Execute a supported action when enabled | Administrator, operator |
+| `POST /api/v1/agent/operations/poll` | Claim one host-bound job from a specified lane | Agent credential over HTTPS |
+| `POST /api/v1/agent/operations/{jobID}/updates` | Publish log batches or an operation result | Assigned agent credential over HTTPS |
+
+Log requests require the matching `host_id` query parameter. Use
+`tail` to request recent lines. The default is 200 or the configured
+maximum, whichever is lower. Use RFC3339 `since` and `until` timestamps
+within the past 30 days. Omit `until` with `follow=true`. Docker applies
+the filters to retained logs. The SSE `entries` event carries a JSON
+array of entries with `timestamp`, `stream`, and `text`. A terminal
+`end` event contains a JSON result string. An HTTP error before streaming
+uses the normal error envelope. Streams can close without a terminal event
+when a proxy, server, or browser disconnects.
+
+Actions accept a JSON object containing `host_id` and `action`. Supported
+values are `start`, `stop`, `restart`, `pause`, and `unpause`. An exact
+Origin match is required. The container detail response reports the central
+setting in `actions_enabled`. Use the existing request ID to correlate an
+action response and its audit records.
+
+| Result | Meaning |
+| --- | --- |
+| 200 | The assigned agent confirmed success |
+| 400 | Invalid action, body, or identifier |
+| 403 | Role, Origin, or installation settings forbid the operation |
+| 404 | Container disappeared or the specified host/container pair is invalid |
+| 409 | Docker rejected the action for the container's current state |
+| 429 | Concurrent operation capacity was reached |
+| 502 | Docker returned an operation error |
+| 503 | Agent was offline or the action could not start before its deadline |
+| 504 | The action was assigned and the outcome is uncertain. Check inventory before retrying |
+
+See [container operations](CONTAINER_OPERATIONS.md) for limits, security
+implications, and troubleshooting.

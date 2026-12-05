@@ -7,6 +7,8 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"os"
+	"strconv"
+	"sync"
 	"time"
 
 	"github.com/akash4sh/containerwatch/agent/internal/collect"
@@ -19,6 +21,8 @@ type Config struct {
 	Interval        time.Duration
 	CollectInterval time.Duration
 	DockerSocket    string
+	ActionTimeout   time.Duration
+	LogReadLimit    int64
 }
 
 func LoadConfig() (Config, error) {
@@ -26,6 +30,7 @@ func LoadConfig() (Config, error) {
 		Origin: os.Getenv("CW_AGENT_BACKEND_URL"), CAFile: os.Getenv("CW_AGENT_CA_FILE"),
 		StateDir: os.Getenv("CW_AGENT_STATE_DIR"), Interval: 30 * time.Second,
 		CollectInterval: 15 * time.Second, DockerSocket: "/var/run/docker.sock",
+		ActionTimeout: 35 * time.Second, LogReadLimit: 512 << 10,
 	}
 	if cfg.StateDir == "" {
 		return Config{}, errors.New("CW_AGENT_STATE_DIR is required")
@@ -46,6 +51,20 @@ func LoadConfig() (Config, error) {
 			return Config{}, errors.New("CW_AGENT_TELEMETRY_INTERVAL must be between 5s and 10m")
 		}
 		cfg.CollectInterval = interval
+	}
+	if value := os.Getenv("CW_AGENT_ACTION_TIMEOUT"); value != "" {
+		timeout, err := time.ParseDuration(value)
+		if err != nil || timeout < 5*time.Second || timeout > 40*time.Second {
+			return Config{}, errors.New("CW_AGENT_ACTION_TIMEOUT must be between 5s and 40s")
+		}
+		cfg.ActionTimeout = timeout
+	}
+	if value := os.Getenv("CW_AGENT_LOG_READ_BYTES"); value != "" {
+		limit, err := strconv.ParseInt(value, 10, 64)
+		if err != nil || limit < 4096 || limit > 2<<20 {
+			return Config{}, errors.New("CW_AGENT_LOG_READ_BYTES must be between 4096 and 2097152")
+		}
+		cfg.LogReadLimit = limit
 	}
 	return cfg, nil
 }
@@ -106,14 +125,19 @@ func Run(ctx context.Context, command, version string, log *slog.Logger) error {
 	}
 	defer collector.Close()
 	sampleCtx, cancel := context.WithCancel(ctx)
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		sendSamples(sampleCtx, client, collector, identity, version, cfg.CollectInterval, log)
-	}()
+	refresh := make(chan struct{}, 1)
+	var workers sync.WaitGroup
+	workers.Go(func() {
+		sendSamples(sampleCtx, client, collector, identity, version, cfg.CollectInterval, refresh, log)
+	})
+	for _, lane := range []string{"actions", "logs", "logs"} {
+		workers.Go(func() {
+			runOperations(sampleCtx, client, collector, identity, lane, cfg, refresh)
+		})
+	}
 	defer func() {
 		cancel()
-		<-done
+		workers.Wait()
 	}()
 
 	backoff := time.Second
@@ -153,7 +177,7 @@ func Run(ctx context.Context, command, version string, log *slog.Logger) error {
 	return nil
 }
 
-func sendSamples(ctx context.Context, client *Client, collector *collect.Collector, identity Identity, version string, interval time.Duration, log *slog.Logger) {
+func sendSamples(ctx context.Context, client *Client, collector *collect.Collector, identity Identity, version string, interval time.Duration, refresh <-chan struct{}, log *slog.Logger) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for ctx.Err() == nil {
@@ -171,6 +195,7 @@ func sendSamples(ctx context.Context, client *Client, collector *collect.Collect
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+		case <-refresh:
 		}
 	}
 }

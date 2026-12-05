@@ -1,9 +1,21 @@
 import { Box } from 'lucide-react';
-import { lazy, Suspense, useCallback } from 'react';
+import { lazy, Suspense, useCallback, useEffect } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import {
+  Link,
+  useLocation,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom';
 import { EmptyState, Notice } from '../../components/ui';
 import { describeError } from '../../lib/api';
+import { useAuth } from '../auth/useAuth';
+import { hostsApi } from '../hosts/api';
+import {
+  canManageContainers,
+  ContainerActions,
+} from '../operations/ContainerActions';
+import { LogExplorer } from '../operations/LogExplorer';
 import { useResource } from '../hosts/useResource';
 import { telemetryApi } from './api';
 
@@ -172,6 +184,9 @@ export function HostTelemetry({ hostID }: { hostID: string }) {
 }
 
 export function ContainersPage() {
+  const { state: auth } = useAuth();
+  const canManage =
+    auth.status === 'authenticated' && canManageContainers(auth.user.role);
   const [query, setQuery] = useSearchParams();
   const load = useCallback(
     (signal: AbortSignal) => telemetryApi.list(query, signal),
@@ -296,6 +311,7 @@ export function ContainersPage() {
                 <th>Memory</th>
                 <th>Restarts</th>
                 <th>Sampled</th>
+                {canManage && <th>Actions</th>}
               </tr>
             </thead>
             <tbody>
@@ -325,6 +341,16 @@ export function ContainersPage() {
                     {date(c.collected_at)}
                     {c.stale && <p className="muted">Stale sample</p>}
                   </td>
+                  {canManage && (
+                    <td>
+                      <Link
+                        className="text-link"
+                        to={'/containers/' + c.id + '#container-actions'}
+                      >
+                        Manage
+                      </Link>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -357,6 +383,10 @@ export function ContainersPage() {
 
 export function ContainerDetail() {
   const { containerID = '' } = useParams();
+  return <ContainerDetailContent key={containerID} containerID={containerID} />;
+}
+
+function ContainerDetailContent({ containerID }: { containerID: string }) {
   const load = useCallback(
     (signal: AbortSignal) => telemetryApi.container(containerID, signal),
     [containerID],
@@ -386,6 +416,8 @@ export function ContainerDetail() {
           Sampled {date(c.collected_at)} {c.stale && '· Stale sample'}
         </p>
       </header>
+      <ContainerOperationControls container={c} reload={reload} />
+      <LogExplorer id={c.id} host={c.host_id} />
       <h2 className="font-semibold">Resources</h2>
       <Fields
         rows={[
@@ -457,5 +489,53 @@ export function ContainerDetail() {
         ]}
       />
     </div>
+  );
+}
+
+function ContainerOperationControls({
+  container,
+  reload,
+}: {
+  container: import('./api').Container;
+  reload: () => void;
+}) {
+  const { state } = useAuth();
+  if (state.status !== 'authenticated' || !canManageContainers(state.user.role))
+    return null;
+  if (container.actions_enabled !== true)
+    return (
+      <section id="container-actions" className="panel operation-panel">
+        <h2 className="font-semibold">Container actions</h2>
+        <p className="muted">
+          Container actions are disabled on this installation.
+        </p>
+      </section>
+    );
+  return <ConnectedContainerActions container={container} reload={reload} />;
+}
+
+function ConnectedContainerActions({
+  container,
+  reload,
+}: {
+  container: import('./api').Container;
+  reload: () => void;
+}) {
+  const load = useCallback(
+    (signal: AbortSignal) => hostsApi.get(container.host_id, signal),
+    [container.host_id],
+  );
+  const { data: host } = useResource(load, 15_000);
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash === '#container-actions')
+      document.getElementById('container-actions')?.scrollIntoView?.();
+  }, [container.id, hash]);
+  return (
+    <ContainerActions
+      container={container}
+      online={host?.status === 'online'}
+      reload={reload}
+    />
   );
 }

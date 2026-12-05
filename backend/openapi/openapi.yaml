@@ -416,7 +416,7 @@ paths:
   /api/v1/audit-events:
     get:
       operationId: listAuditEvents
-      summary: List host and agent audit events (administrator only)
+      summary: List host, agent, and container operation audit events (administrator only)
       security:
         - session: []
         - developmentSession: []
@@ -544,7 +544,13 @@ paths:
                 type: object
                 properties:
                   request_id: {type: string}
-                  data: {$ref: '#/components/schemas/ContainerView'}
+                  data:
+                    allOf:
+                      - $ref: '#/components/schemas/ContainerView'
+                      - type: object
+                        required: [actions_enabled]
+                        properties:
+                          actions_enabled: {type: boolean}
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
@@ -651,6 +657,194 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
+  /api/v1/containers/{containerID}/logs:
+    get:
+      operationId: streamContainerLogs
+      summary: Read a bounded container log excerpt or follow live output
+      security:
+        - session: []
+        - developmentSession: []
+      parameters:
+        - $ref: '#/components/parameters/ContainerID'
+        - name: host_id
+          in: query
+          required: true
+          schema: {type: string, format: uuid}
+        - name: tail
+          in: query
+          description: Defaults to 200 or the configured maximum. The default maximum is 1000.
+          schema: {type: integer, minimum: 1, maximum: 2000}
+        - name: follow
+          in: query
+          schema: {type: boolean, default: false}
+        - name: since
+          in: query
+          description: RFC3339 timestamp within the last 30 days.
+          schema: {type: string, format: date-time}
+        - name: until
+          in: query
+          description: RFC3339 timestamp within the last 30 days, after since. Omit for follow.
+          schema: {type: string, format: date-time}
+      responses:
+        '200':
+          description: |
+            SSE in Docker output order. Each entries event contains a JSON
+            array of LogEntry values. The end event contains a JSON string such as ok,
+            limit, window_ended, missing, agent_unavailable, or session_ended. Follow
+            connections last up to one minute. Up to 512 KiB of encoded log entries.
+          content:
+            text/event-stream:
+              schema: {type: string}
+              example: |
+                event: entries
+                data: [{"timestamp":"2026-12-04T10:00:00Z","stream":"stdout","text":"Service ready"}]
+
+                event: end
+                data: "ok"
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /api/v1/containers/{containerID}/actions:
+    post:
+      operationId: executeContainerAction
+      summary: Execute an allowlisted action (admin and operator)
+      security:
+        - session: []
+        - developmentSession: []
+      parameters:
+        - $ref: '#/components/parameters/ContainerID'
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [host_id, action]
+              properties:
+                host_id: {type: string, format: uuid}
+                action: {$ref: '#/components/schemas/ContainerAction'}
+      responses:
+        '200':
+          description: The assigned agent confirmed successful execution.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id]
+                properties:
+                  data:
+                    type: object
+                    required: [action, outcome]
+                    properties:
+                      action: {$ref: '#/components/schemas/ContainerAction'}
+                      outcome: {const: succeeded}
+                  request_id: {type: string}
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '502':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        '504':
+          description: The action was assigned but the outcome is uncertain. Refresh inventory before retrying.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+  /api/v1/agent/operations/poll:
+    post:
+      operationId: pollContainerOperation
+      summary: Long-poll for one operation addressed to this agent credential
+      security:
+        - agentCredential: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lane]
+              properties:
+                lane: {enum: [actions, logs]}
+      responses:
+        '200':
+          description: Job assigned once to the authenticated host and agent.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id]
+                properties:
+                  data: {$ref: '#/components/schemas/AgentOperation'}
+                  request_id: {type: string}
+        '204':
+          description: No job became available within six seconds.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+  /api/v1/agent/operations/{jobID}/updates:
+    post:
+      operationId: updateContainerOperation
+      summary: Send bounded log entries or a terminal result for a claimed job
+      security:
+        - agentCredential: []
+      parameters:
+        - name: jobID
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                entries:
+                  type: array
+                  maxItems: 16
+                  items: {$ref: '#/components/schemas/LogEntry'}
+                result: {enum: [ok, missing, state_conflict, docker_error, timeout, not_started, limit]}
+      responses:
+        '204':
+          description: Update accepted. An empty object confirms the agent is still working.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '410':
+          description: This job is closed or unavailable to the current agent.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
 components:
   securitySchemes:
     enrollmentToken:
@@ -671,6 +865,11 @@ components:
       name: containerwatch_session
       description: Loopback HTTP development only.
   parameters:
+    ContainerID:
+      name: containerID
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
     HistoryFrom:
       name: from
       in: query
@@ -766,6 +965,28 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
   schemas:
+    ContainerAction:
+      type: string
+      enum: [start, stop, restart, pause, unpause]
+    LogEntry:
+      type: object
+      required: [timestamp, stream, text]
+      properties:
+        timestamp: {type: [string, 'null'], format: date-time}
+        stream: {type: string, enum: [stdout, stderr]}
+        text: {type: string, maxLength: 4096}
+    AgentOperation:
+      type: object
+      required: [id, docker_id, action, deadline]
+      properties:
+        id: {type: string}
+        docker_id: {type: string, pattern: '^[0-9a-f]{64}$'}
+        action: {type: string, enum: [logs, start, stop, restart, pause, unpause]}
+        deadline: {type: string, format: date-time}
+        follow: {type: boolean}
+        tail: {type: integer, minimum: 1, maximum: 2000}
+        since: {type: string, format: date-time}
+        until: {type: string, format: date-time}
     UserResponse:
       type: object
       required: [data, request_id]
@@ -874,6 +1095,9 @@ components:
               actor_user_id: {type: [string, 'null'], format: uuid}
               event_type: {type: string}
               outcome: {type: string}
+              container_id: {type: string, format: uuid}
+              request_id: {type: string}
+              reason: {type: string}
               created_at: {type: string, format: date-time}
         next_offset: {type: [integer, 'null']}
     TelemetrySnapshot:
@@ -1054,4 +1278,7 @@ components:
               actor_user_id: {type: [string, 'null'], format: uuid}
               event_type: {type: string}
               outcome: {type: string}
+              container_id: {type: string, format: uuid}
+              request_id: {type: string}
+              reason: {type: string}
               created_at: {type: string, format: date-time}

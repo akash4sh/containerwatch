@@ -9,6 +9,9 @@ for storage. The central deployment will use Docker Compose.
 host access, and review enrollment audit events. The dashboard displays host
 metadata, heartbeat status, Docker inventory, and current host and container
 resources. Historical charts and a live infrastructure overview are available.
+Container details include recent and live logs. Administrators and operators
+can run five audited lifecycle actions after a central administrator enables
+`CONTAINER_ACTIONS_ENABLED`.
 
 ## Repository layout
 
@@ -64,3 +67,6 @@ Read the [product specification](ContainerWatch_Codex_Specification.md),
 
 See [Historical monitoring](docs/HISTORY.md) for chart ranges, retention,
 and dashboard aggregation rules.
+
+See [Container operations](docs/CONTAINER_OPERATIONS.md) for role permissions,
+runtime limits, and action and log troubleshooting.

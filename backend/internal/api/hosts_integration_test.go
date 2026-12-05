@@ -63,7 +63,7 @@ func TestIntegrationHosts(t *testing.T) {
 			SELECT $1, $2, $2, password_hash FROM users WHERE role = 'admin'`, role+"@example.test", role)
 		must(t, err)
 	}
-	cfg := config.Config{Origin: "https://watch.example", Secure: true, SessionTTL: time.Hour}
+	cfg := config.Config{Origin: "https://watch.example", Secure: true, SessionTTL: time.Hour, ContainerActionTimeout: 1500 * time.Millisecond, ContainerActionsEnabled: true}
 	handler := New(auth.New(pool, cfg.SessionTTL), hosts.New(pool, 15*time.Second), cfg, testLogger(), func(context.Context) error { return nil })
 	var requests atomic.Int32
 	request := func(method, path, token string, body any, cookie *http.Cookie) *httptest.ResponseRecorder {
@@ -269,6 +269,28 @@ func TestIntegrationHosts(t *testing.T) {
 	if retained != 2 {
 		t.Fatal("retention did not expire only the raw sample")
 	}
+
+	t.Run("container_operations", func(t *testing.T) {
+		verifyOperationIntegration(t, ctx, handler, cfg.Origin, pool, identity, secondIdentity.Data, items[0], admin, operator, viewer)
+	})
+	t.Run("container_actions_require_opt_in", func(t *testing.T) {
+		enabledHandler := handler
+		disabled := cfg
+		disabled.ContainerActionsEnabled = false
+		handler = New(auth.New(pool, cfg.SessionTTL), hosts.New(pool, 15*time.Second), disabled, testLogger(),
+			func(context.Context) error { return nil })
+		defer func() { handler = enabledHandler }()
+		path := containerPath + "/" + items[0].ID
+		body := expect(request("POST", path+"/actions", "", map[string]string{
+			"host_id": token.HostID, "action": "restart",
+		}, admin), 403)
+		if !bytes.Contains(body, []byte("actions_disabled")) {
+			t.Fatal("actions did not respect installation opt-in")
+		}
+		if body := expect(request("GET", path, "", nil, viewer), 200); !bytes.Contains(body, []byte(`"actions_enabled":false`)) {
+			t.Fatal("container detail did not report disabled actions")
+		}
+	})
 
 	var lastSeen, unchanged time.Time
 	must(t, pool.QueryRow(ctx, "SELECT last_seen_at FROM hosts WHERE id = $1", token.HostID).Scan(&lastSeen))

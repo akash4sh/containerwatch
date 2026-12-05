@@ -158,15 +158,26 @@ rows used the history primary-key index and returned 60 buckets in
 
 ## Milestone 6 — Logs and safe container actions
 
-- [ ] On-demand log retrieval.
-- [ ] Bounded live log streaming.
-- [ ] Start/stop/restart/pause/unpause.
-- [ ] Confirmation dialogs.
-- [ ] Role checks.
-- [ ] Audit events.
+- [x] On-demand log retrieval.
+- [x] Bounded live log streaming.
+- [x] Start/stop/restart/pause/unpause.
+- [x] Confirmation dialogs.
+- [x] Role checks.
+- [x] Audit events.
 
 **Acceptance:** Authorized users can view logs and perform supported
 actions on a test container; unauthorized users cannot.
+
+Verification on 2026-12-04 passed repository checks, Go formatting, vet,
+agent tests with the race detector, backend unit and PostgreSQL integration
+tests, and 18 frontend tests and the production build. Migration 0005
+applied to a clean PostgreSQL schema. A real Linux agent enrolled over
+verified HTTPS, streamed live and historical Docker logs, and ran all five
+actions on a disposable container. Verification covered bounded retrieval,
+cancellation, invalid actions, role and target checks, timeouts, an uncertain
+result, and correlated success and failure audit events. Chrome confirmed
+the dialog and inventory refresh, follow and pause/resume, viewer
+permissions, historical chart rendering, and infrastructure SSE.
 
 ## Milestone 7 — Applications and alerts
 

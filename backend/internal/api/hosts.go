@@ -36,6 +36,8 @@ func (a *API) hostRoutes(r chi.Router) {
 		r.With(a.rateEnrollment).Post("/enroll", a.endpoint(a.enrollAgent))
 		r.Post("/heartbeat", a.endpoint(a.heartbeat))
 		r.Post("/telemetry", a.endpoint(a.ingestTelemetry))
+		r.Post("/operations/poll", a.endpoint(a.pollOperation))
+		r.Post("/operations/{jobID}/updates", a.endpoint(a.updateOperation))
 	})
 }
 
