@@ -73,7 +73,7 @@ func (c Container) valid() bool {
 		return false
 	}
 	for key, value := range c.Labels {
-		if (key != "com.docker.compose.project" && key != "com.docker.compose.service") || !labelValue.MatchString(value) {
+		if (key != "com.docker.compose.project" && key != "com.docker.compose.service" && key != "com.docker.compose.container-number") || !labelValue.MatchString(value) {
 			return false
 		}
 	}

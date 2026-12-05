@@ -17,7 +17,8 @@ export type Host = {
 export type Enrollment = { host_id: string; token: string; expires_at: string };
 export type AuditEvent = {
   id: string;
-  host_id: string;
+  host_id: string | null;
+  resource_id?: string;
   actor_user_id: string | null;
   event_type: string;
   container_id?: string;
@@ -76,12 +77,14 @@ function enrollment(value: unknown): Enrollment {
 
 function auditEvent(value: unknown): AuditEvent {
   const item = record(value);
-  for (const key of ['id', 'host_id', 'event_type', 'outcome', 'created_at']) {
+  for (const key of ['id', 'event_type', 'outcome', 'created_at']) {
     if (typeof item[key] !== 'string') throw new Error('Invalid audit event');
   }
+  if (item.host_id !== null && typeof item.host_id !== 'string')
+    throw new Error('Invalid audit host');
   if (item.actor_user_id !== null && typeof item.actor_user_id !== 'string')
     throw new Error('Invalid audit actor');
-  for (const key of ['container_id', 'request_id', 'reason']) {
+  for (const key of ['container_id', 'request_id', 'reason', 'resource_id']) {
     if (item[key] !== undefined && typeof item[key] !== 'string')
       throw new Error('Invalid audit detail');
   }

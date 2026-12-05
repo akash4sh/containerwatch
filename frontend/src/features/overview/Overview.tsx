@@ -26,6 +26,7 @@ type Resources = {
 };
 
 type Snapshot = {
+  active_alerts: number | null;
   total_hosts: number;
   online_hosts: number;
   offline_hosts: number;
@@ -45,7 +46,12 @@ type Snapshot = {
   collected_at: string | null;
   host_resources: Resources[];
   activity:
-    | { id: string; host_id: string; event_type: string; created_at: string }[]
+    | {
+        id: string;
+        host_id: string | null;
+        event_type: string;
+        created_at: string;
+      }[]
     | null;
 };
 
@@ -74,7 +80,7 @@ function percent(value: number | null | undefined) {
 
 const cards: [
   label: string,
-  metric: keyof Snapshot | 'alerts',
+  metric: keyof Snapshot,
   icon: LucideIcon,
   tone?: string,
 ][] = [
@@ -85,7 +91,7 @@ const cards: [
   ['Running Containers', 'running_containers', CirclePlay, 'running'],
   ['Stopped Containers', 'stopped_containers', CirclePause, 'stopped'],
   ['Unhealthy Containers', 'unhealthy_containers', ShieldAlert, 'unhealthy'],
-  ['Active Alerts', 'alerts', Bell],
+  ['Active Alerts', 'active_alerts', Bell],
 ];
 
 function Distribution({
@@ -211,7 +217,7 @@ export function Overview({ role }: { role: Role }) {
         )}
       <dl className="metrics" aria-label="Infrastructure totals">
         {cards.map(([label, key, Icon, tone]) => {
-          const value = key === 'alerts' ? null : summary?.[key];
+          const value = summary?.[key];
           return (
             <div className="panel metric" key={label}>
               <dt>
@@ -356,9 +362,13 @@ export function Overview({ role }: { role: Role }) {
             <ul className="status-list">
               {summary.activity.map((event) => (
                 <li className="status-row" key={event.id}>
-                  <Link className="text-link" to={'/hosts/' + event.host_id}>
-                    {event.event_type.replaceAll('_', ' ')}
-                  </Link>
+                  {event.host_id ? (
+                    <Link className="text-link" to={'/hosts/' + event.host_id}>
+                      {event.event_type.replaceAll('_', ' ')}
+                    </Link>
+                  ) : (
+                    <span>{event.event_type.replaceAll('_', ' ')}</span>
+                  )}
                   <time dateTime={event.created_at}>
                     {new Date(event.created_at).toLocaleString()}
                   </time>

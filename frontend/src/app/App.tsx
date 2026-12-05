@@ -21,6 +21,12 @@ import { DashboardLayout } from '../layouts/DashboardLayout';
 import { describeError } from '../lib/api';
 import { canAccess, sections } from './navigation';
 
+import {
+  Applications,
+  ApplicationDetails,
+} from '../features/workspace/Applications';
+import { Alerts, AlertDetails, Rules } from '../features/workspace/Alerts';
+
 function ProtectedLayout() {
   const { state, refresh } = useAuth();
   const location = useLocation();
@@ -87,6 +93,10 @@ function SectionPage({ section }: { section: (typeof sections)[number] }) {
   if (section.path === '/hosts')
     return <HostsPage admin={state.user.role === 'admin'} />;
   if (section.path === '/containers') return <ContainersPage />;
+  if (section.path === '/applications')
+    return <Applications admin={state.user.role === 'admin'} />;
+  if (section.path === '/alerts')
+    return <Alerts admin={state.user.role === 'admin'} />;
   if (section.path === '/activity') return <AuditPage />;
   if (section.path === '/overview') return <Overview role={state.user.role} />;
   return (
@@ -112,6 +122,23 @@ function HostDetailRoute() {
   return state.status === 'authenticated' ? (
     <HostDetail key={hostID} admin={state.user.role === 'admin'} />
   ) : null;
+}
+
+function WorkspaceDetail({
+  kind,
+}: {
+  kind: 'application' | 'alert' | 'rules';
+}) {
+  const { state } = useAuth();
+  if (state.status !== 'authenticated') return null;
+  const role = state.user.role;
+  if (kind === 'rules')
+    return role === 'admin' ? <Rules /> : <Navigate replace to="/alerts" />;
+  return kind === 'alert' ? (
+    <AlertDetails role={role} />
+  ) : (
+    <ApplicationDetails admin={role === 'admin'} />
+  );
 }
 
 function NotFound() {
@@ -151,6 +178,15 @@ export function App() {
           />
         ))}
         <Route path="/containers/:containerID" element={<ContainerDetail />} />
+        <Route
+          path="/applications/:id"
+          element={<WorkspaceDetail kind="application" />}
+        />
+        <Route
+          path="/alerts/rules"
+          element={<WorkspaceDetail kind="rules" />}
+        />
+        <Route path="/alerts/:id" element={<WorkspaceDetail kind="alert" />} />
         <Route path="/hosts/:hostID" element={<HostDetailRoute />} />
         <Route path="*" element={<NotFound />} />
       </Route>

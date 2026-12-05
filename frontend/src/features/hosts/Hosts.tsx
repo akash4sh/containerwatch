@@ -491,7 +491,7 @@ export function AuditPage() {
       <header className="page-heading">
         <h1>Audit logs</h1>
         <p className="muted">
-          Host registration, credential changes, and container actions.
+          Host, container, application, and alert activity.
         </p>
       </header>
       <Result error={error} loading={!data} retry={reload}>
@@ -503,7 +503,7 @@ export function AuditPage() {
                   <tr>
                     <th>Event</th>
                     <th>Host</th>
-                    <th>Container</th>
+                    <th>Resource ID</th>
                     <th>Actor</th>
                     <th>Outcome</th>
                     <th>Request ID</th>
@@ -515,14 +515,18 @@ export function AuditPage() {
                     <tr key={event.id}>
                       <td>{event.event_type.replaceAll('_', ' ')}</td>
                       <td>
-                        <Link
-                          className="text-link"
-                          to={`/hosts/${event.host_id}`}
-                        >
-                          {event.host_id}
-                        </Link>
+                        {event.host_id ? (
+                          <Link
+                            className="text-link"
+                            to={`/hosts/${event.host_id}`}
+                          >
+                            {event.host_id}
+                          </Link>
+                        ) : (
+                          '—'
+                        )}
                       </td>
-                      <td>{event.container_id ?? '—'}</td>
+                      <td>{event.container_id ?? event.resource_id ?? '—'}</td>
                       <td>{event.actor_user_id ?? 'Agent'}</td>
                       <td>
                         {event.outcome}

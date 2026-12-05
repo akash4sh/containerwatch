@@ -575,3 +575,15 @@ button:disabled {
 .log-line .stderr {
   color: #fda4af;
 }
+
+.badge.online {
+  @apply border-[#33544b] bg-[#19312f] text-[#79d9b9];
+}
+
+.badge.offline {
+  @apply border-[#5b333e] bg-[#40232e] text-[#fda4af];
+}
+
+.badge.starting {
+  @apply border-[#574a36] bg-[#343022] text-[#e9bd72];
+}

@@ -54,7 +54,7 @@ func TestIntegrationBackend(t *testing.T) {
 
 	cfg := config.Config{Secure: true, Origin: "https://watch.example", SessionTTL: time.Hour}
 	store := auth.New(pool, cfg.SessionTTL)
-	handler := New(store, nil, cfg, testLogger(), func(ctx context.Context) error { return migrations.Verify(ctx, pool) })
+	handler := New(store, nil, cfg, testLogger(), func(ctx context.Context) error { return migrations.Verify(ctx, pool) }, nil)
 	request := func(method, path string, body any, cookie *http.Cookie, status int) *httptest.ResponseRecorder {
 		t.Helper()
 		var jsonBody []byte

@@ -84,3 +84,12 @@ to signal inventory changes independently.
 
 See [container operations](CONTAINER_OPERATIONS.md) for dispatch limits
 and the behavior on disconnect or restart.
+
+## Applications and alerts
+
+PostgreSQL projects Compose applications from the latest host inventory.
+Manual memberships retain stable Docker or Compose replica identities.
+The backend evaluates alert rules in bounded transactions, stores alert
+transitions, and signals changes through the existing infrastructure SSE
+feed. See [Applications and alerts](APPLICATIONS_ALERTS.md) for health
+rules, recovery semantics, and limits.

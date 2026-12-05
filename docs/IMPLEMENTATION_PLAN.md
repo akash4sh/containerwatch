@@ -181,15 +181,26 @@ permissions, historical chart rendering, and infrastructure SSE.
 
 ## Milestone 7 — Applications and alerts
 
-- [ ] Docker Compose grouping.
-- [ ] Application health summary.
-- [ ] Alert rules.
-- [ ] Alert evaluation and deduplication.
-- [ ] In-app alerts and acknowledgement.
-- [ ] Webhook notifications if practical.
+- [x] Docker Compose grouping.
+- [x] Application health summary.
+- [x] Alert rules.
+- [x] Alert evaluation and deduplication.
+- [x] In-app alerts and acknowledgement.
+- [ ] Webhook notifications if practical. External delivery is deferred.
 
 **Acceptance:** Compose applications group correctly and alert
 conditions produce traceable alert lifecycle events.
+
+Verification on 2026-12-05 passed repository checks, Go formatting, vet,
+backend and agent tests, race-enabled PostgreSQL integration tests, the
+Docker Engine integration test, and 24 frontend tests and the production
+build. Migration 0006 applied to a clean PostgreSQL database. An enrolled
+Linux agent reported real Compose inventory over HTTPS. Stopping and
+starting a container degraded and recovered its application. A real
+container CPU load fired and resolved an alert, with acknowledgement,
+transition history, and SSE overview updates verified. Browser smoke
+checks covered live application membership, alert history, rule
+management, and viewer permissions.
 
 ## Milestone 8 — Production readiness
 

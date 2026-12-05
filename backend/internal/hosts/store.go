@@ -64,12 +64,13 @@ type Identity struct {
 }
 
 type AuditEvent struct {
+	ResourceID  *string   `json:"resource_id,omitempty"`
 	ContainerID *string   `json:"container_id,omitempty"`
 	RequestID   *string   `json:"request_id,omitempty"`
 	Reason      *string   `json:"reason,omitempty"`
 	ID          string    `json:"id"`
 	ActorID     *string   `json:"actor_user_id"`
-	HostID      string    `json:"host_id"`
+	HostID      *string   `json:"host_id"`
 	Type        string    `json:"event_type"`
 	Outcome     string    `json:"outcome"`
 	CreatedAt   time.Time `json:"created_at"`
@@ -307,14 +308,14 @@ func (s *Store) Rename(ctx context.Context, id, name, actor string) error {
 }
 
 func (s *Store) Audit(ctx context.Context, limit, offset int) ([]AuditEvent, error) {
-	rows, err := s.pool.Query(ctx, `SELECT id, actor_user_id, host_id, event_type, outcome, created_at, container_id, request_id, reason
+	rows, err := s.pool.Query(ctx, `SELECT id, actor_user_id, host_id, event_type, outcome, created_at, container_id, request_id, reason, resource_id
 		FROM audit_events ORDER BY created_at DESC, id DESC LIMIT $1 OFFSET $2`, limit, offset)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (AuditEvent, error) {
 		var e AuditEvent
-		err := row.Scan(&e.ID, &e.ActorID, &e.HostID, &e.Type, &e.Outcome, &e.CreatedAt, &e.ContainerID, &e.RequestID, &e.Reason)
+		err := row.Scan(&e.ID, &e.ActorID, &e.HostID, &e.Type, &e.Outcome, &e.CreatedAt, &e.ContainerID, &e.RequestID, &e.Reason, &e.ResourceID)
 		return e, err
 	})
 }

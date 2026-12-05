@@ -66,7 +66,7 @@ func TestLoginLimiter(t *testing.T) {
 
 func TestRequestValidation(t *testing.T) {
 	cfg := config.Config{Origin: "https://watch.example"}
-	h := New(nil, nil, cfg, testLogger(), func(context.Context) error { return nil })
+	h := New(nil, nil, cfg, testLogger(), func(context.Context) error { return nil }, nil)
 	for _, tc := range []struct {
 		method, path, media, origin, body string
 		want                              int

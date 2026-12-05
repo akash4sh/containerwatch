@@ -845,6 +845,681 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ErrorResponse'}
+  /api/v1/applications:
+    get:
+      operationId: listApplications
+      summary: List manual and Compose applications
+      description: All authenticated roles.
+      security:
+      - session: []
+      - developmentSession: []
+      responses:
+        '200':
+          description: Successful operation.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Application'
+                      next_offset:
+                        type:
+                        - integer
+                        - 'null'
+                    required:
+                    - items
+                    - next_offset
+                  request_id:
+                    type: string
+                required:
+                - data
+                - request_id
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Offset'
+      - name: search
+        in: query
+        schema:
+          type: string
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum:
+          - healthy
+          - degraded
+          - unhealthy
+          - down
+          - unavailable
+          - unknown
+    post:
+      operationId: createApplication
+      summary: Create a manual application
+      description: Administrator only.
+      security:
+      - session: []
+      - developmentSession: []
+      responses:
+        '201':
+          description: Successful operation.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                    required:
+                    - id
+                  request_id:
+                    type: string
+                required:
+                - data
+                - request_id
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplicationInput'
+  /api/v1/applications/{id}:
+    get:
+      operationId: getApplication
+      summary: Read an application and resource summary
+      description: All authenticated roles.
+      security:
+      - session: []
+      - developmentSession: []
+      responses:
+        '200':
+          description: Successful operation.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ApplicationDetail'
+                  request_id:
+                    type: string
+                required:
+                - data
+                - request_id
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      operationId: updateApplication
+      summary: Replace manual application metadata
+      description: Administrator only.
+      security:
+      - session: []
+      - developmentSession: []
+      responses:
+        '200':
+          description: Successful operation.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                    required:
+                    - id
+                  request_id:
+                    type: string
+                required:
+                - data
+                - request_id
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplicationInput'
+    delete:
+      operationId: deleteApplication
+      summary: Delete a manual application
+      description: Administrator only.
+      security:
+      - session: []
+      - developmentSession: []
+      responses:
+        '204':
+          description: Successful operation.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Origin'
+  /api/v1/applications/{id}/members:
+    post:
+      operationId: addApplicationMember
+      summary: Associate a container with a manual application
+      description: Administrator only.
+      security:
+      - session: []
+      - developmentSession: []
+      responses:
+        '204':
+          description: Successful operation.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                host_id:
+                  type: string
+                  format: uuid
+                container_id:
+                  type: string
+                  format: uuid
+              required:
+              - host_id
+              - container_id
+  /api/v1/applications/{id}/members/{member}:
+    delete:
+      operationId: removeApplicationMember
+      summary: Remove an application association
+      description: Administrator only.
+      security:
+      - session: []
+      - developmentSession: []
+      responses:
+        '204':
+          description: Successful operation.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: member
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Origin'
+  /api/v1/alert-rules:
+    get:
+      operationId: listAlertRules
+      summary: List alert rules
+      description: Administrator only.
+      security:
+      - session: []
+      - developmentSession: []
+      responses:
+        '200':
+          description: Successful operation.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/AlertRule'
+                      next_offset:
+                        type:
+                        - integer
+                        - 'null'
+                    required:
+                    - items
+                    - next_offset
+                  request_id:
+                    type: string
+                required:
+                - data
+                - request_id
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Offset'
+    post:
+      operationId: createAlertRule
+      summary: Create an alert rule
+      description: Administrator only.
+      security:
+      - session: []
+      - developmentSession: []
+      responses:
+        '201':
+          description: Successful operation.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                    required:
+                    - id
+                  request_id:
+                    type: string
+                required:
+                - data
+                - request_id
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlertRuleInput'
+  /api/v1/alert-rules/{id}:
+    patch:
+      operationId: updateAlertRule
+      summary: Replace rule configuration including its enabled state
+      description: Administrator only.
+      security:
+      - session: []
+      - developmentSession: []
+      responses:
+        '200':
+          description: Successful operation.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                    required:
+                    - id
+                  request_id:
+                    type: string
+                required:
+                - data
+                - request_id
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlertRuleInput'
+    delete:
+      operationId: deleteAlertRule
+      summary: Delete a rule and preserve its alert history
+      description: Administrator only.
+      security:
+      - session: []
+      - developmentSession: []
+      responses:
+        '204':
+          description: Successful operation.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Origin'
+  /api/v1/alerts:
+    get:
+      operationId: listAlerts
+      summary: List active or resolved alerts
+      description: All authenticated roles.
+      security:
+      - session: []
+      - developmentSession: []
+      responses:
+        '200':
+          description: Successful operation.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/MonitoredAlert'
+                      next_offset:
+                        type:
+                        - integer
+                        - 'null'
+                    required:
+                    - items
+                    - next_offset
+                  request_id:
+                    type: string
+                required:
+                - data
+                - request_id
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Offset'
+      - name: state
+        in: query
+        schema:
+          type: string
+          enum:
+          - active
+          - resolved
+      - name: severity
+        in: query
+        schema:
+          type: string
+          enum:
+          - info
+          - warning
+          - critical
+  /api/v1/alerts/{id}:
+    get:
+      operationId: getAlert
+      summary: Read an alert with its state transitions
+      description: All authenticated roles.
+      security:
+      - session: []
+      - developmentSession: []
+      responses:
+        '200':
+          description: Successful operation.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/MonitoredAlertDetail'
+                  request_id:
+                    type: string
+                required:
+                - data
+                - request_id
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /api/v1/alerts/{id}/acknowledge:
+    post:
+      operationId: acknowledgeAlert
+      summary: Acknowledge a firing alert
+      description: Administrator or operator.
+      security:
+      - session: []
+      - developmentSession: []
+      responses:
+        '204':
+          description: Successful operation.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Origin'
+  /api/v1/alerts/{id}/resolve:
+    post:
+      operationId: resolveAlert
+      summary: Manually resolve an active alert
+      description: Administrator only.
+      security:
+      - session: []
+      - developmentSession: []
+      responses:
+        '204':
+          description: Successful operation.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Origin'
 components:
   securitySchemes:
     enrollmentToken:
@@ -965,6 +1640,478 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
   schemas:
+    ApplicationInput:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 1000
+        environment:
+          type: string
+          maxLength: 100
+      required:
+      - name
+      - description
+      - environment
+      additionalProperties: false
+    Application:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 1000
+        environment:
+          type: string
+          maxLength: 100
+        id:
+          type: string
+          format: uuid
+        source:
+          type: string
+          enum:
+          - manual
+          - compose
+        status:
+          type: string
+          enum:
+          - healthy
+          - degraded
+          - unhealthy
+          - down
+          - unavailable
+          - unknown
+        created_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        updated_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        total:
+          type: integer
+          minimum: 0
+        running:
+          type: integer
+          minimum: 0
+        stopped:
+          type: integer
+          minimum: 0
+        unhealthy:
+          type: integer
+          minimum: 0
+        unavailable:
+          type: integer
+          minimum: 0
+        cpu_percent:
+          type:
+          - number
+          - 'null'
+        memory_bytes:
+          type:
+          - number
+          - 'null'
+        network_rx_bytes_per_second:
+          type:
+          - number
+          - 'null'
+        network_tx_bytes_per_second:
+          type:
+          - number
+          - 'null'
+      required:
+      - name
+      - description
+      - environment
+      - id
+      - source
+      - status
+      - created_at
+      - updated_at
+      - total
+      - running
+      - stopped
+      - unhealthy
+      - unavailable
+      - cpu_percent
+      - memory_bytes
+      - network_rx_bytes_per_second
+      - network_tx_bytes_per_second
+    ApplicationMember:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        container_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        host_id:
+          type: string
+          format: uuid
+        host_name:
+          type: string
+        host_online:
+          type: boolean
+        name:
+          type: string
+        service:
+          type:
+          - string
+          - 'null'
+        state:
+          type: string
+        health:
+          type: string
+      required:
+      - id
+      - container_id
+      - host_id
+      - host_name
+      - host_online
+      - name
+      - service
+      - state
+      - health
+    ApplicationDetail:
+      allOf:
+      - $ref: '#/components/schemas/Application'
+      - type: object
+        properties:
+          members:
+            type: array
+            items:
+              $ref: '#/components/schemas/ApplicationMember'
+    AlertRuleInput:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 1000
+        enabled:
+          type: boolean
+        condition:
+          type: string
+          enum:
+          - host_offline
+          - host_cpu
+          - host_memory
+          - host_filesystem
+          - container_failed
+          - container_unhealthy
+          - container_restarting
+          - container_restart_increase
+          - container_cpu
+          - container_memory
+        scope_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        comparison:
+          type: string
+          enum:
+          - gt
+          - lt
+        threshold:
+          type: number
+        hysteresis:
+          type: number
+          minimum: 0
+        duration_seconds:
+          type: integer
+          minimum: 0
+          maximum: 86400
+        cooldown_seconds:
+          type: integer
+          minimum: 0
+          maximum: 86400
+        severity:
+          type: string
+          enum:
+          - info
+          - warning
+          - critical
+      required:
+      - name
+      - description
+      - enabled
+      - condition
+      - scope_id
+      - comparison
+      - threshold
+      - hysteresis
+      - duration_seconds
+      - cooldown_seconds
+      - severity
+      additionalProperties: false
+    AlertRule:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 1000
+        enabled:
+          type: boolean
+        condition:
+          type: string
+          enum:
+          - host_offline
+          - host_cpu
+          - host_memory
+          - host_filesystem
+          - container_failed
+          - container_unhealthy
+          - container_restarting
+          - container_restart_increase
+          - container_cpu
+          - container_memory
+        scope_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        comparison:
+          type: string
+          enum:
+          - gt
+          - lt
+        threshold:
+          type: number
+        hysteresis:
+          type: number
+          minimum: 0
+        duration_seconds:
+          type: integer
+          minimum: 0
+          maximum: 86400
+        cooldown_seconds:
+          type: integer
+          minimum: 0
+          maximum: 86400
+        severity:
+          type: string
+          enum:
+          - info
+          - warning
+          - critical
+        id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - name
+      - description
+      - enabled
+      - condition
+      - scope_id
+      - comparison
+      - threshold
+      - hysteresis
+      - duration_seconds
+      - cooldown_seconds
+      - severity
+      - id
+      - created_at
+      - updated_at
+    MonitoredAlert:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        rule_id:
+          type: string
+          format: uuid
+        host_id:
+          type: string
+          format: uuid
+        resource_id:
+          type: string
+          format: uuid
+        resource_type:
+          type: string
+          enum:
+          - host
+          - container
+        resource_name:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        severity:
+          type: string
+          enum:
+          - info
+          - warning
+          - critical
+        state:
+          type: string
+          enum:
+          - firing
+          - acknowledged
+          - resolved
+        triggered_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        resolved_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        acknowledged_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        acknowledged_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+      required:
+      - id
+      - rule_id
+      - host_id
+      - resource_id
+      - resource_type
+      - resource_name
+      - title
+      - description
+      - severity
+      - state
+      - triggered_at
+      - updated_at
+      - resolved_at
+      - acknowledged_at
+      - acknowledged_by
+    MonitoredAlertDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        rule_id:
+          type: string
+          format: uuid
+        host_id:
+          type: string
+          format: uuid
+        resource_id:
+          type: string
+          format: uuid
+        resource_type:
+          type: string
+          enum:
+          - host
+          - container
+        resource_name:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        severity:
+          type: string
+          enum:
+          - info
+          - warning
+          - critical
+        state:
+          type: string
+          enum:
+          - firing
+          - acknowledged
+          - resolved
+        triggered_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        resolved_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        acknowledged_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        acknowledged_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        history:
+          type: array
+          items:
+            type: object
+            properties:
+              state:
+                type: string
+                enum:
+                - firing
+                - acknowledged
+                - resolved
+              reason:
+                type: string
+              actor_user_id:
+                type:
+                - string
+                - 'null'
+                format: uuid
+              created_at:
+                type: string
+                format: date-time
+            required:
+            - state
+            - reason
+            - actor_user_id
+            - created_at
+      required:
+      - id
+      - rule_id
+      - host_id
+      - resource_id
+      - resource_type
+      - resource_name
+      - title
+      - description
+      - severity
+      - state
+      - triggered_at
+      - updated_at
+      - resolved_at
+      - acknowledged_at
+      - acknowledged_by
+      - history
     ContainerAction:
       type: string
       enum: [start, stop, restart, pause, unpause]
@@ -1091,7 +2238,8 @@ components:
             required: [id, host_id, actor_user_id, event_type, outcome, created_at]
             properties:
               id: {type: string, format: uuid}
-              host_id: {type: string, format: uuid}
+              host_id: {type: [string, 'null'], format: uuid}
+              resource_id: {type: string, format: uuid}
               actor_user_id: {type: [string, 'null'], format: uuid}
               event_type: {type: string}
               outcome: {type: string}
@@ -1238,6 +2386,7 @@ components:
     InfrastructureOverview:
       type: object
       properties:
+        active_alerts: {type: [integer, 'null']}
         total_hosts: {type: integer}
         online_hosts: {type: integer}
         offline_hosts: {type: integer}
@@ -1274,7 +2423,8 @@ components:
             type: object
             properties:
               id: {type: string, format: uuid}
-              host_id: {type: string, format: uuid}
+              host_id: {type: [string, 'null'], format: uuid}
+              resource_id: {type: string, format: uuid}
               actor_user_id: {type: [string, 'null'], format: uuid}
               event_type: {type: string}
               outcome: {type: string}

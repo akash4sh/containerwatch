@@ -84,8 +84,16 @@ func (a *API) overview(w http.ResponseWriter, r *http.Request) error {
 	}
 	result := struct {
 		hosts.Overview
-		Activity []hosts.AuditEvent `json:"activity"`
+		ActiveAlerts *int               `json:"active_alerts"`
+		Activity     []hosts.AuditEvent `json:"activity"`
 	}{Overview: overview}
+	if a.workspace != nil {
+		count, err := a.workspace.ActiveCount(r.Context(), host)
+		if err != nil {
+			return err
+		}
+		result.ActiveAlerts = &count
+	}
 	if user, ok := auth.CurrentUser(r.Context()); ok && user.Role == auth.Admin {
 		result.Activity, err = a.hosts.Audit(r.Context(), 5, 0)
 		if err != nil {

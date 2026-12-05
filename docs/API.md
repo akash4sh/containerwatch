@@ -99,3 +99,20 @@ action response and its audit records.
 
 See [container operations](CONTAINER_OPERATIONS.md) for limits, security
 implications, and troubleshooting.
+
+## Applications and alerts
+
+Applications are available under `/api/v1/applications`. Read access is
+shared across roles. Administrators maintain manual applications and
+their `members` subresource. Application detail includes counts, resource
+aggregates, observed state, and member inventory.
+
+The `/api/v1/alert-rules` collection is administrator-only. Use PATCH
+with the full rule payload to change the enabled state or configuration.
+All roles can read `/api/v1/alerts` and individual alert histories. Use
+`state=active` or `state=resolved` and an optional `severity` list filter.
+Administrators and operators can POST to an alert's `acknowledge` route.
+Only administrators can POST to its `resolve` route.
+
+See [Applications and alerts](APPLICATIONS_ALERTS.md) for lifecycle and
+calculation rules.

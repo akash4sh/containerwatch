@@ -69,6 +69,7 @@ services:
       CONTAINER_ACTION_TIMEOUT: ${CONTAINER_ACTION_TIMEOUT:-20s}
       CONTAINER_LOG_MAX_TAIL: ${CONTAINER_LOG_MAX_TAIL:-1000}
       AGENT_HEARTBEAT_TIMEOUT: ${AGENT_HEARTBEAT_TIMEOUT:-120s}
+      ALERT_EVALUATION_INTERVAL: ${ALERT_EVALUATION_INTERVAL:-15s}
     depends_on:
       migrate:
         condition: service_completed_successfully

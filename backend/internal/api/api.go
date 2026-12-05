@@ -13,6 +13,7 @@ import (
 	"github.com/akash4sh/containerwatch/backend/internal/auth"
 	"github.com/akash4sh/containerwatch/backend/internal/config"
 	"github.com/akash4sh/containerwatch/backend/internal/hosts"
+	"github.com/akash4sh/containerwatch/backend/internal/workspace"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -26,10 +27,16 @@ type API struct {
 	enrollmentLimit *loginLimiter
 	events          *eventFeed
 	operations      *operationQueue
+	workspace       *workspace.Store
 }
 
-func New(store *auth.Store, hostStore *hosts.Store, cfg config.Config, log *slog.Logger, ready func(context.Context) error) http.Handler {
-	a := &API{auth: store, config: cfg, log: log, ready: ready, limit: newLoginLimiter(), hosts: hostStore, enrollmentLimit: newLoginLimiter(), events: newEventFeed(), operations: newOperationQueue()}
+type Handler struct {
+	http.Handler
+	NotifyInfrastructure func()
+}
+
+func New(store *auth.Store, hostStore *hosts.Store, cfg config.Config, log *slog.Logger, ready func(context.Context) error, managed *workspace.Store) Handler {
+	a := &API{auth: store, config: cfg, log: log, ready: ready, limit: newLoginLimiter(), hosts: hostStore, enrollmentLimit: newLoginLimiter(), events: newEventFeed(), operations: newOperationQueue(), workspace: managed}
 	r := chi.NewRouter()
 	r.Use(a.observe)
 	r.NotFound(a.endpoint(func(http.ResponseWriter, *http.Request) error {
@@ -59,7 +66,10 @@ func New(store *auth.Store, hostStore *hosts.Store, cfg config.Config, log *slog
 	a.hostRoutes(r)
 	a.historyRoutes(r)
 	a.operationRoutes(r)
-	return r
+	if managed != nil {
+		a.workspaceRoutes(r)
+	}
+	return Handler{r, a.events.notify}
 }
 
 type apiError struct {

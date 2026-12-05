@@ -18,6 +18,7 @@ import (
 	"github.com/akash4sh/containerwatch/backend/internal/database"
 	"github.com/akash4sh/containerwatch/backend/internal/history"
 	"github.com/akash4sh/containerwatch/backend/internal/hosts"
+	"github.com/akash4sh/containerwatch/backend/internal/workspace"
 	"github.com/akash4sh/containerwatch/backend/migrations"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -121,9 +122,19 @@ func serve(ctx context.Context, logger *slog.Logger, level *slog.LevelVar, stdlo
 		<-historyDone
 	}()
 
+	managed := workspace.New(pool, cfg.HeartbeatTimeout)
+	handler := api.New(store, hosts.New(pool, cfg.HeartbeatTimeout), cfg, logger, func(ctx context.Context) error { return migrations.Verify(ctx, pool) }, managed)
+	alertDone := make(chan struct{})
+	go func() {
+		defer close(alertDone)
+		managed.Run(cleanupCtx, cfg.AlertEvaluationInterval, handler.NotifyInfrastructure, func(err error) {
+			logger.Warn("alert evaluation failed", "error_type", fmt.Sprintf("%T", err))
+		})
+	}()
+	defer func() { stopCleanup(); <-alertDone }()
 	server := &http.Server{
 		Addr:              cfg.Address,
-		Handler:           api.New(store, hosts.New(pool, cfg.HeartbeatTimeout), cfg, logger, func(ctx context.Context) error { return migrations.Verify(ctx, pool) }),
+		Handler:           handler,
 		ErrorLog:          stdlog,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,

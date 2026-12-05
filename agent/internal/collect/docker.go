@@ -122,7 +122,7 @@ func summarize(entry container.Summary) Container {
 	if entry.Health != nil {
 		item.Health = health(string(entry.Health.Status))
 	}
-	for _, key := range []string{"com.docker.compose.project", "com.docker.compose.service"} {
+	for _, key := range []string{"com.docker.compose.project", "com.docker.compose.service", "com.docker.compose.container-number"} {
 		if value := entry.Labels[key]; composeName.MatchString(value) {
 			item.Labels[key] = value
 		}

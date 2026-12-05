@@ -25,6 +25,7 @@ type Config struct {
 	LogMaxTail              int
 	ContainerActionTimeout  time.Duration
 	ContainerActionsEnabled bool
+	AlertEvaluationInterval time.Duration
 }
 
 func DatabaseURL() (string, error) {
@@ -87,6 +88,10 @@ func Load() (Config, error) {
 	c.ContainerActionTimeout, err = time.ParseDuration(env("CONTAINER_ACTION_TIMEOUT", "20s"))
 	if err != nil || c.ContainerActionTimeout < 10*time.Second || c.ContainerActionTimeout > 40*time.Second {
 		return Config{}, fmt.Errorf("CONTAINER_ACTION_TIMEOUT must be between 10s and 40s")
+	}
+	c.AlertEvaluationInterval, err = time.ParseDuration(env("ALERT_EVALUATION_INTERVAL", "15s"))
+	if err != nil || c.AlertEvaluationInterval < 5*time.Second || c.AlertEvaluationInterval > 5*time.Minute {
+		return Config{}, fmt.Errorf("ALERT_EVALUATION_INTERVAL must be between 5s and 5m")
 	}
 	c.HistoryRetention, err = history.LoadRetention()
 	if err != nil {

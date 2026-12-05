@@ -21,6 +21,7 @@ import (
 	"github.com/akash4sh/containerwatch/backend/internal/history"
 	"github.com/akash4sh/containerwatch/backend/internal/hosts"
 	"github.com/akash4sh/containerwatch/backend/internal/telemetry"
+	"github.com/akash4sh/containerwatch/backend/internal/workspace"
 	"github.com/akash4sh/containerwatch/backend/migrations"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -64,7 +65,8 @@ func TestIntegrationHosts(t *testing.T) {
 		must(t, err)
 	}
 	cfg := config.Config{Origin: "https://watch.example", Secure: true, SessionTTL: time.Hour, ContainerActionTimeout: 1500 * time.Millisecond, ContainerActionsEnabled: true}
-	handler := New(auth.New(pool, cfg.SessionTTL), hosts.New(pool, 15*time.Second), cfg, testLogger(), func(context.Context) error { return nil })
+	managed := workspace.New(pool, 15*time.Second)
+	handler := New(auth.New(pool, cfg.SessionTTL), hosts.New(pool, 15*time.Second), cfg, testLogger(), func(context.Context) error { return nil }, managed)
 	var requests atomic.Int32
 	request := func(method, path, token string, body any, cookie *http.Cookie) *httptest.ResponseRecorder {
 		var input bytes.Buffer
@@ -278,7 +280,7 @@ func TestIntegrationHosts(t *testing.T) {
 		disabled := cfg
 		disabled.ContainerActionsEnabled = false
 		handler = New(auth.New(pool, cfg.SessionTTL), hosts.New(pool, 15*time.Second), disabled, testLogger(),
-			func(context.Context) error { return nil })
+			func(context.Context) error { return nil }, nil)
 		defer func() { handler = enabledHandler }()
 		path := containerPath + "/" + items[0].ID
 		body := expect(request("POST", path+"/actions", "", map[string]string{
@@ -290,6 +292,10 @@ func TestIntegrationHosts(t *testing.T) {
 		if body := expect(request("GET", path, "", nil, viewer), 200); !bytes.Contains(body, []byte(`"actions_enabled":false`)) {
 			t.Fatal("container detail did not report disabled actions")
 		}
+	})
+
+	t.Run("applications_and_alerts", func(t *testing.T) {
+		verifyWorkspace(t, ctx, pool, managed, request, items[0], admin, operator, viewer, secondHost.HostID)
 	})
 
 	var lastSeen, unchanged time.Time

@@ -71,7 +71,11 @@ func Record(ctx context.Context, tx pgx.Tx, hostID string, sample telemetry.Snap
 	}
 	containers := make([]containerSample, 0, len(sample.Containers))
 	for _, c := range sample.Containers {
-		containers = append(containers, containerSample{c.DockerID, containerMeasurements(c.Stats), c.State, c.Health})
+		metrics := containerMeasurements(c.Stats)
+		if c.Restarts != nil {
+			metrics.add("restart_count", float64(*c.Restarts))
+		}
+		containers = append(containers, containerSample{c.DockerID, metrics, c.State, c.Health})
 	}
 	payload, err := json.Marshal(containers)
 	if err != nil {

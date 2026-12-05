@@ -11,7 +11,9 @@ metadata, heartbeat status, Docker inventory, and current host and container
 resources. Historical charts and a live infrastructure overview are available.
 Container details include recent and live logs. Administrators and operators
 can run five audited lifecycle actions after a central administrator enables
-`CONTAINER_ACTIONS_ENABLED`.
+`CONTAINER_ACTIONS_ENABLED`. Applications combine automatically discovered
+Docker Compose groups and manual container memberships. Configurable alerts
+include live in-app updates, acknowledgement, and incident history.
 
 ## Repository layout
 
@@ -70,3 +72,5 @@ and dashboard aggregation rules.
 
 See [Container operations](docs/CONTAINER_OPERATIONS.md) for role permissions,
 runtime limits, and action and log troubleshooting.
+
+See [Applications and alerts](docs/APPLICATIONS_ALERTS.md) for grouping rules, alert configuration, and troubleshooting.
