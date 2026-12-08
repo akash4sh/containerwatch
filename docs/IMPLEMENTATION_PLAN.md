@@ -204,17 +204,25 @@ management, and viewer permissions.
 
 ## Milestone 8 — Production readiness
 
-- [ ] Security review.
-- [ ] Resource and query limits.
-- [ ] Database backup/restore.
-- [ ] Docker Compose production deployment.
-- [ ] Agent systemd installation.
-- [ ] Upgrade documentation.
-- [ ] End-to-end smoke tests.
-- [ ] GitHub Actions CI.
-- [ ] Release workflow and versioning.
-- [ ] Screenshots and complete README.
+- [x] Security review.
+- [x] Resource and query limits.
+- [x] Database backup/restore.
+- [x] Docker Compose production deployment.
+- [ ] Agent systemd installation. Unit verified statically. Native service startup awaits a systemd test host.
+- [x] Upgrade documentation.
+- [x] End-to-end smoke tests.
+- [ ] GitHub Actions CI. Local checks and workflow lint passed. Hosted run is pending.
+- [x] Release workflow and versioning.
+- [x] Screenshots and complete README.
 
 **Acceptance:** A clean installation can be deployed by following
 documentation, enrolled agents report real data, and all critical
 workflows pass tests.
+
+
+Local verification on 2026-12-08 covered HTTPS startup with a fresh
+database, administrator bootstrap, real agent telemetry, all five
+container actions, alerts and SSE, isolated service recovery, and a
+successful database restore. Go, PostgreSQL, Docker Engine, frontend,
+security, and release artifact verification are recorded in the
+[project status report](PROJECT_STATUS.md).

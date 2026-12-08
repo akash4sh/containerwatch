@@ -48,6 +48,7 @@ func TestIntegrationBackend(t *testing.T) {
 	poolConfig, err := pgxpool.ParseConfig(dsn)
 	must(t, err)
 	poolConfig.ConnConfig.RuntimeParams["search_path"] = schemaName
+	poolConfig.MaxConns = 2
 	pool, err := pgxpool.NewWithConfig(ctx, poolConfig)
 	must(t, err)
 	defer pool.Close()
@@ -89,6 +90,17 @@ func TestIntegrationBackend(t *testing.T) {
 		must(t, <-migrationResults)
 	}
 	must(t, migrations.Verify(ctx, pool))
+	request("GET", "/readyz", nil, nil, 200)
+	t.Run("pool_exhaustion", func(t *testing.T) {
+		first, err := pool.Acquire(ctx)
+		must(t, err)
+		defer first.Release()
+		second, err := pool.Acquire(ctx)
+		must(t, err)
+		defer second.Release()
+		request("GET", "/healthz", nil, nil, 200)
+		request("GET", "/readyz", nil, nil, 503)
+	})
 	request("GET", "/readyz", nil, nil, 200)
 
 	password := rand.Text()

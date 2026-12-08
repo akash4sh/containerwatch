@@ -1,6 +1,8 @@
 package config
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -38,5 +40,26 @@ func TestLoad(t *testing.T) {
 				t.Fatalf("unexpected origin or session settings: %v", err)
 			}
 		})
+	}
+}
+
+func TestFileSecret(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "secret")
+	if err := os.WriteFile(path, []byte("sample-secret\r\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CW_TEST_SECRET_FILE", path)
+	value, err := FileSecret("CW_TEST_SECRET_FILE", "")
+	if err != nil || value != "sample-secret" {
+		t.Fatal("secret file did not load")
+	}
+	if _, err := FileSecret("CW_TEST_SECRET_FILE", "conflicting-secret"); err == nil {
+		t.Fatal("accepted conflicting credential sources")
+	}
+	if err := os.WriteFile(path, []byte("two\nlines"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := FileSecret("CW_TEST_SECRET_FILE", ""); err == nil {
+		t.Fatal("accepted a multiline credential")
 	}
 }

@@ -16,7 +16,8 @@ CW_DB_CONTAINER=$(docker run --detach --rm --publish 127.0.0.1::5432 \
   --env POSTGRES_PASSWORD --env POSTGRES_DB=containerwatch \
   postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
 CW_DB_ADDRESS=$(docker port "$CW_DB_CONTAINER" 5432/tcp)
-export DATABASE_URL="postgresql://postgres:${POSTGRES_PASSWORD}@${CW_DB_ADDRESS}/containerwatch?sslmode=disable"
+export PGPASSWORD="$POSTGRES_PASSWORD"
+export DATABASE_URL="postgresql://postgres@${CW_DB_ADDRESS}/containerwatch?sslmode=disable"
 unset POSTGRES_PASSWORD
 docker exec "$CW_DB_CONTAINER" pg_isready -U postgres -d containerwatch
 ```

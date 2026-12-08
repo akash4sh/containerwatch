@@ -451,7 +451,7 @@ paths:
     post:
       operationId: ingestTelemetry
       summary: Replace latest telemetry for the authenticated agent's host
-      description: HTTPS only. Payload limit 8 MiB. Equal or older samples are ignored.
+      description: HTTPS only. Payload limit 8 MiB. Ingestion is concurrency-limited.
       security:
         - agentCredential: []
       requestBody:
@@ -467,6 +467,7 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '413': {$ref: '#/components/responses/Error'}
         '415': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
         '500': {$ref: '#/components/responses/Error'}
   /api/v1/hosts/{hostID}/telemetry:
     get:

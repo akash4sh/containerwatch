@@ -23,3 +23,8 @@ coverage/
 # Local tooling
 __pycache__/
 .DS_Store
+
+# Production runtime inputs and database archives
+/.production/
+*.dump
+*.dump.partial.*

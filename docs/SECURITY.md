@@ -52,3 +52,30 @@ redacts recognized agent and enrollment tokens before streaming them.
 Keep application logs free of secrets at source. Restrict the host's Unix
 socket to the trusted agent. See [container operations](CONTAINER_OPERATIONS.md)
 for the full role matrix and failure behavior.
+
+## Production boundaries
+
+The production Compose file requires an HTTPS origin and loads PostgreSQL
+and bootstrap passwords from mounted files. Place those files in a private
+directory outside source control. The bootstrap secret is only mounted on the
+setup service. PostgreSQL uses SCRAM for network password authentication on the
+internal network. The API is non-root and listens on gateway loopback. The
+gateway runs as non-root and overwrites the forwarding protocol header.
+Public HTTPS responses include HSTS, a restrictive browser CSP, and
+anti-sniffing and referrer headers.
+
+The application uses Argon2id for passwords and stores digests of session
+and agent tokens. The backend enforces role checks independently of the UI.
+Request bodies, telemetry concurrency, log streaming, and lifecycle work
+are bounded. The browser uses same-origin cookies and exact Origin checks
+protect mutations. Login and enrollment throttles key on the direct peer,
+so users and agents behind the same gateway share a rate allowance. TLS trust and agent identity files remain the
+responsibility of the host administrator.
+
+Treat the entire enrolled host as trusted by the central platform for its
+reports. A compromised nginx container or Docker administrator can bypass
+parts of the deployment boundary. Keep central and agent host access
+restricted, and treat application logs and backups as sensitive. The
+repository credential pattern check and dependency scans provide limited
+coverage and should be supplemented by the operator's image and registry
+scanning processes.

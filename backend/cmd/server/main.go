@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime"
 	"syscall"
 	"time"
 
@@ -23,6 +24,9 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+var version = "dev"
+var revision = "unknown"
 
 func main() {
 	level := new(slog.LevelVar)
@@ -41,12 +45,16 @@ func main() {
 
 	var err error
 	switch command {
+	case "version":
+		fmt.Printf("containerwatch %s (%s, %s %s/%s)\n", version, revision, runtime.Version(), runtime.GOOS, runtime.GOARCH)
+	case "probe":
+		err = probe(ctx)
 	case "serve":
 		err = serve(ctx, logger, level, stdlog)
 	case "migrate", "bootstrap-admin":
 		err = setup(ctx, command, logger)
 	default:
-		err = errors.New("usage: server [serve|migrate|bootstrap-admin]")
+		err = errors.New("usage: server [serve|migrate|bootstrap-admin|version|probe]")
 	}
 	if err != nil {
 		var pgErr *pgconn.PgError
@@ -82,7 +90,11 @@ func setup(ctx context.Context, command string, logger *slog.Logger) error {
 	if err := migrations.Verify(ctx, pool); err != nil {
 		return fmt.Errorf("database schema verification failed: %w", err)
 	}
-	if err := auth.Bootstrap(ctx, pool, os.Getenv("BOOTSTRAP_ADMIN_EMAIL"), os.Getenv("BOOTSTRAP_ADMIN_PASSWORD")); err != nil {
+	password, err := config.FileSecret("BOOTSTRAP_ADMIN_PASSWORD_FILE", os.Getenv("BOOTSTRAP_ADMIN_PASSWORD"))
+	if err != nil {
+		return err
+	}
+	if err := auth.Bootstrap(ctx, pool, os.Getenv("BOOTSTRAP_ADMIN_EMAIL"), password); err != nil {
 		return err
 	}
 	logger.Info("initial administrator created")
@@ -132,6 +144,25 @@ func serve(ctx context.Context, logger *slog.Logger, level *slog.LevelVar, stdlo
 		})
 	}()
 	defer func() { stopCleanup(); <-alertDone }()
+	diagnosticsDone := make(chan struct{})
+	go func() {
+		defer close(diagnosticsDone)
+		ticker := time.NewTicker(time.Minute)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-cleanupCtx.Done():
+				return
+			case <-ticker.C:
+				stats := pool.Stat()
+				ok, failed := handler.IngestCounts()
+				logger.Info("service counters", "db_connections", stats.TotalConns(), "db_in_use", stats.AcquiredConns(),
+					"db_wait_count", stats.EmptyAcquireCount(), "db_canceled_acquires", stats.CanceledAcquireCount(),
+					"telemetry_accepted", ok, "telemetry_rejected", failed)
+			}
+		}
+	}()
+	defer func() { stopCleanup(); <-diagnosticsDone }()
 	server := &http.Server{
 		Addr:              cfg.Address,
 		Handler:           handler,
@@ -144,7 +175,7 @@ func serve(ctx context.Context, logger *slog.Logger, level *slog.LevelVar, stdlo
 	}
 	listen := make(chan error, 1)
 	go func() {
-		logger.Info("starting HTTP server", "address", cfg.Address)
+		logger.Info("starting HTTP server", "address", cfg.Address, "version", version, "revision", revision, "db_pool_max", pool.Stat().MaxConns())
 		listen <- server.ListenAndServe()
 	}()
 	select {
@@ -199,4 +230,22 @@ func cleanHistory(ctx context.Context, pool *pgxpool.Pool, retention history.Ret
 		case <-ticker.C:
 		}
 	}
+}
+
+func probe(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://127.0.0.1:8080/readyz", nil)
+	if err != nil {
+		return err
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return errors.New("backend readiness probe failed")
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return errors.New("backend is not ready")
+	}
+	return nil
 }

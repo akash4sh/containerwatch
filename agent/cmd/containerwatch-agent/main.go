@@ -14,6 +14,7 @@ import (
 )
 
 var version = "dev"
+var revision = "unknown"
 
 func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
@@ -24,7 +25,7 @@ func main() {
 		command = ""
 	}
 	if command == "version" {
-		fmt.Printf("containerwatch-agent %s (%s %s/%s)\n", version, runtime.Version(), runtime.GOOS, runtime.GOARCH)
+		fmt.Printf("containerwatch-agent %s (%s, %s %s/%s)\n", version, revision, runtime.Version(), runtime.GOOS, runtime.GOARCH)
 		if info, ok := debug.ReadBuildInfo(); ok {
 			for _, entry := range info.Settings {
 				if entry.Key == "vcs.revision" || entry.Key == "vcs.time" || entry.Key == "vcs.modified" {

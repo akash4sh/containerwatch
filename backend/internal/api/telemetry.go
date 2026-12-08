@@ -13,7 +13,21 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-func (a *API) ingestTelemetry(w http.ResponseWriter, r *http.Request) error {
+func (a *API) ingestTelemetry(w http.ResponseWriter, r *http.Request) (result error) {
+	defer func() {
+		if result == nil {
+			a.ingestOK.Add(1)
+		} else {
+			a.ingestFailed.Add(1)
+		}
+	}()
+	select {
+	case a.telemetrySlots <- struct{}{}:
+		defer func() { <-a.telemetrySlots }()
+	default:
+		w.Header().Set("Retry-After", "5")
+		return problem(http.StatusTooManyRequests, "ingestion_busy", "Telemetry capacity reached.")
+	}
 	var sample telemetry.Snapshot
 	credential := bearer(r)
 	if err := a.hosts.CheckTelemetryCredential(r.Context(), credential); err != nil {

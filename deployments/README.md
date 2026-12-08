@@ -56,8 +56,7 @@ The named PostgreSQL volume preserves the administrator and other database
 state across these commands. Only the loopback web entry point is published.
 The web proxy forwards API traffic across the shared container loopback
 interface, so the Go API can enforce its existing local HTTP and origin
-settings. This setup is for local use. The production deployment with HTTPS
-is part of Milestone 8.
+settings. This setup is for local use. For a public installation, follow the [production deployment guide](../docs/PRODUCTION.md).
 
 ## Local HTTPS and a Dockerized agent
 

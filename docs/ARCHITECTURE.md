@@ -93,3 +93,12 @@ The backend evaluates alert rules in bounded transactions, stores alert
 transitions, and signals changes through the existing infrastructure SSE
 feed. See [Applications and alerts](APPLICATIONS_ALERTS.md) for health
 rules, recovery semantics, and limits.
+
+## Production topology
+
+The HTTPS gateway is the only published service. The Go API shares its
+network namespace and listens on loopback. PostgreSQL has a persistent
+volume and an isolated network shared with the gateway and the database
+setup jobs. Startup runs migration and checksum verification before the
+API accepts traffic. Agents retain their identities on monitored hosts and
+send telemetry outbound over authenticated HTTPS. See [production deployment](PRODUCTION.md).

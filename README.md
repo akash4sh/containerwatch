@@ -1,9 +1,9 @@
 # ContainerWatch
 
-ContainerWatch is a self-hosted platform for monitoring and managing Docker
-hosts from a central dashboard. Its planned stack is React, TypeScript, Vite
-and Tailwind CSS for the web app, Go for the API and Linux agent, and PostgreSQL
-for storage. The central deployment will use Docker Compose.
+ContainerWatch is a self-hosted Docker infrastructure monitoring platform.
+Its dashboard uses React, TypeScript, Vite, and Tailwind CSS. The API and Linux
+agent are written in Go, with PostgreSQL for persistent inventory, metrics,
+rules, and audit records.
 
 **Current status:** Administrators can enroll a Linux agent over HTTPS, manage
 host access, and review enrollment audit events. The dashboard displays host
@@ -14,6 +14,22 @@ can run five audited lifecycle actions after a central administrator enables
 `CONTAINER_ACTIONS_ENABLED`. Applications combine automatically discovered
 Docker Compose groups and manual container memberships. Configurable alerts
 include live in-app updates, acknowledgement, and incident history.
+
+## Production quick start
+
+Prepare Docker Engine with Docker Compose v2, an HTTPS certificate and
+hostname, and a private directory for deployment credentials. Follow the
+[production installation guide](docs/PRODUCTION.md) to start the stack and
+bootstrap the first administrator, then [install and enroll a Linux agent](agent/README.md).
+See the [backup and restoration guide](docs/BACKUP.md) before upgrading.
+
+The central HTTPS gateway serves the frontend and forwards API traffic to
+a private loopback listener. PostgreSQL runs on an internal Docker network.
+Linux agents monitor their local Docker Unix sockets and connect outbound
+to the HTTPS gateway. Docker socket access is privileged. See the
+[security model](docs/SECURITY.md) and [architecture](docs/ARCHITECTURE.md).
+
+![Container details showing Docker log output from a disposable production smoke test](docs/images/production-container.png)
 
 ## Repository layout
 
@@ -74,3 +90,12 @@ See [Container operations](docs/CONTAINER_OPERATIONS.md) for role permissions,
 runtime limits, and action and log troubleshooting.
 
 See [Applications and alerts](docs/APPLICATIONS_ALERTS.md) for grouping rules, alert configuration, and troubleshooting.
+
+For versioned binaries and images, see the [release procedure](docs/RELEASING.md).
+
+## Contributing and license
+
+See the [contribution guide](CONTRIBUTING.md). ContainerWatch is licensed
+under the [MIT License](LICENSE).
+
+See the [production verification report](docs/PROJECT_STATUS.md) for tested workflows, limits, and outstanding checks.

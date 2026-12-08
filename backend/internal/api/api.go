@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/akash4sh/containerwatch/backend/internal/auth"
@@ -28,15 +29,19 @@ type API struct {
 	events          *eventFeed
 	operations      *operationQueue
 	workspace       *workspace.Store
+	telemetrySlots  chan struct{}
+	ingestOK        atomic.Uint64
+	ingestFailed    atomic.Uint64
 }
 
 type Handler struct {
 	http.Handler
 	NotifyInfrastructure func()
+	IngestCounts         func() (uint64, uint64)
 }
 
 func New(store *auth.Store, hostStore *hosts.Store, cfg config.Config, log *slog.Logger, ready func(context.Context) error, managed *workspace.Store) Handler {
-	a := &API{auth: store, config: cfg, log: log, ready: ready, limit: newLoginLimiter(), hosts: hostStore, enrollmentLimit: newLoginLimiter(), events: newEventFeed(), operations: newOperationQueue(), workspace: managed}
+	a := &API{auth: store, config: cfg, log: log, ready: ready, limit: newLoginLimiter(), hosts: hostStore, enrollmentLimit: newLoginLimiter(), events: newEventFeed(), operations: newOperationQueue(), workspace: managed, telemetrySlots: make(chan struct{}, 4)}
 	r := chi.NewRouter()
 	r.Use(a.observe)
 	r.NotFound(a.endpoint(func(http.ResponseWriter, *http.Request) error {
@@ -69,7 +74,7 @@ func New(store *auth.Store, hostStore *hosts.Store, cfg config.Config, log *slog
 	if managed != nil {
 		a.workspaceRoutes(r)
 	}
-	return Handler{r, a.events.notify}
+	return Handler{r, a.events.notify, func() (uint64, uint64) { return a.ingestOK.Load(), a.ingestFailed.Load() }}
 }
 
 type apiError struct {

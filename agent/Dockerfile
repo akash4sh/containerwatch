@@ -1,10 +1,12 @@
 FROM golang:1.26.11-alpine AS build
 WORKDIR /src
+ARG CW_VERSION=dev
+ARG CW_REVISION=unknown
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd ./cmd
 COPY internal ./internal
-RUN CGO_ENABLED=0 go build -trimpath -o /out/containerwatch-agent ./cmd/containerwatch-agent
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-X main.version=${CW_VERSION} -X main.revision=${CW_REVISION}" -o /out/containerwatch-agent ./cmd/containerwatch-agent
 
 FROM alpine:3.24
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt

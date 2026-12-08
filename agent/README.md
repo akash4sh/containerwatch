@@ -194,3 +194,33 @@ one network-isolated fixture and removes it after verification.
 cd agent
 CW_TEST_DOCKER_SOCKET=/var/run/docker.sock go test -race -count=1 -run '^TestDockerEngineOperations$' ./internal/collect
 ```
+
+## Production binary installation and maintenance
+
+Use a versioned Linux AMD64 or ARM64 release binary and verify it against
+the release's `SHA256SUMS` before installation. Install it as root with
+mode `0755` at `/usr/local/bin/containerwatch-agent`. The `version`
+command prints version, source revision, and architecture. The central
+[production deployment guide](../docs/PRODUCTION.md) covers the HTTPS endpoint.
+
+For enrollment, `CW_AGENT_ENROLLMENT_TOKEN_FILE` can point to a one-time
+file owned by the service user with mode `0600`. Set it only for the
+enrollment command and remove the file after use. Use the same origin,
+CA, and state directory as the running service. The token file and
+`CW_AGENT_ENROLLMENT_TOKEN` are alternative input sources.
+
+When the Docker socket is group-managed, use a systemd drop-in with
+`SupplementaryGroups=docker`, or the group that owns the configured Unix
+socket. Root-equivalent Docker access is granted to the agent by this
+step. Evaluate rootless Docker if it fits your host and monitoring needs.
+
+To upgrade, stop the service, replace the verified executable, and start
+the service. Keep the private state directory and configured origin.
+Check `containerwatch-agent version`, the service logs, and **Hosts**
+in the dashboard. For a rollback, reinstall the previous compatible binary
+while keeping state. To retire an agent, revoke its credential in
+**Hosts**, disable and stop its systemd service, and remove its unit,
+configuration, executable, and private state if it will be permanently
+retired. For a containerized agent, stop the container and clear its state
+volume after revocation. Rotating credentials requires a new enrollment
+token and the documented stop/enroll/restart sequence.

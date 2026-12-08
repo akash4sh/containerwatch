@@ -133,3 +133,28 @@ func env(key, fallback string) string {
 	}
 	return fallback
 }
+
+// FileSecret supports a mounted credential without storing the value in the
+// container environment. Error messages identify only the configuration key.
+func FileSecret(key string, fallback string) (string, error) {
+	path := os.Getenv(key)
+	if path == "" {
+		return fallback, nil
+	}
+	if fallback != "" {
+		return "", fmt.Errorf("%s conflicts with the environment credential", key)
+	}
+	info, err := os.Stat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > 4096 {
+		return "", fmt.Errorf("cannot load %s", key)
+	}
+	content, err := os.ReadFile(path)
+	if err != nil || len(content) > 4096 {
+		return "", fmt.Errorf("cannot load %s", key)
+	}
+	value := strings.TrimSuffix(strings.TrimSuffix(string(content), "\n"), "\r")
+	if value == "" || strings.ContainsAny(value, "\x00\r\n") {
+		return "", fmt.Errorf("invalid credential in %s", key)
+	}
+	return value, nil
+}

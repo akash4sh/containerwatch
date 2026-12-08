@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -99,6 +100,20 @@ func Run(ctx context.Context, command, version string, log *slog.Logger) error {
 	defer unlock()
 	if command == "enroll" {
 		token := os.Getenv("CW_AGENT_ENROLLMENT_TOKEN")
+		if path := os.Getenv("CW_AGENT_ENROLLMENT_TOKEN_FILE"); path != "" {
+			if token != "" {
+				return errors.New("configure only one enrollment token source")
+			}
+			info, err := os.Stat(path)
+			if err != nil || !info.Mode().IsRegular() || info.Size() > 49 || info.Mode().Perm()&0077 != 0 {
+				return errors.New("enrollment token file must be private and readable")
+			}
+			content, err := os.ReadFile(path)
+			if err != nil {
+				return errors.New("cannot read enrollment token file")
+			}
+			token = strings.TrimSuffix(strings.TrimSuffix(string(content), "\n"), "\r")
+		}
 		if len(token) != 47 {
 			return errors.New("CW_AGENT_ENROLLMENT_TOKEN is required")
 		}
@@ -180,9 +195,14 @@ func Run(ctx context.Context, command, version string, log *slog.Logger) error {
 func sendSamples(ctx context.Context, client *Client, collector *collect.Collector, identity Identity, version string, interval time.Duration, refresh <-chan struct{}, log *slog.Logger) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
+	var dockerStatus string
 	for ctx.Err() == nil {
 		bounded, cancel := context.WithTimeout(ctx, min(10*time.Second, interval))
 		snapshot := collector.Sample(bounded, version)
+		if snapshot.Docker != dockerStatus {
+			dockerStatus = snapshot.Docker
+			log.Info("docker collection status", "status", dockerStatus)
+		}
 		snapshot.IntervalSeconds = int(interval.Seconds())
 		cancel()
 		if ctx.Err() != nil {

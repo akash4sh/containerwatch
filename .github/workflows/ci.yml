@@ -47,7 +47,22 @@ jobs:
       - name: Run PostgreSQL integration tests
         run: make backend-integration
         env:
-          TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/containerwatch_test?sslmode=disable
+          TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/containerwatch_test?sslmode=disable
+      - name: Run Docker Engine integration test
+        working-directory: agent
+        env:
+          CW_TEST_DOCKER_SOCKET: /var/run/docker.sock
+        run: |
+          docker pull alpine:3.22
+          go test -race -count=1 -run '^TestDockerEngineOperations$' ./internal/collect
+      - name: Cross-compile agent
+        working-directory: agent
+        run: |
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o "$RUNNER_TEMP/agent-amd64" ./cmd/containerwatch-agent
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o "$RUNNER_TEMP/agent-arm64" ./cmd/containerwatch-agent
+      - name: Check agent vulnerabilities
+        working-directory: agent
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
       - name: Check Go vulnerabilities
         working-directory: backend
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
@@ -66,3 +81,22 @@ jobs:
       - run: npm ci
         working-directory: frontend
       - run: make frontend-check
+      - run: npm audit --audit-level=high
+        working-directory: frontend
+
+  deployment:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - run: scripts/scan-secrets.sh
+      - name: Validate production Compose and build images
+        env:
+          APP_BASE_URL: https://watch.example.test
+          CW_DB_PASSWORD_FILE: /dev/null
+          CW_TLS_DIR: /tmp
+        run: |
+          docker compose -f compose.production.yaml config --quiet
+          docker compose -f compose.production.yaml build api web
+          docker build agent
